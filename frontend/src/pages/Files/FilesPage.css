@@ -4,7 +4,9 @@
 .files-page .files-sync-note { color: #546e6a; font-size: 13px; margin: 8px 0 14px; }
 .files-header .files-sync-note { margin-bottom: 0; }
 .files-actions { display: flex; gap: 10px; flex-wrap: wrap; }
-.files-disk { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; background: rgba(128,203,196,.12); border: 1px solid rgba(128,203,196,.25); border-radius: 10px; padding: 20px; margin-bottom: 24px; }
+.files-disk { background: rgba(128,203,196,.12); border: 1px solid rgba(128,203,196,.25); border-radius: 10px; padding: 20px; margin-bottom: 24px; }
+.files-disk-toggle { display: none; }
+.files-disk-details { display: flex; align-items: center; flex-wrap: wrap; gap: 24px; }
 .files-disk dl { display: flex; flex: 2; flex-wrap: wrap; gap: 24px; margin: 0; }
 .files-disk dt { font-size: 12px; color: #546e6a; margin-bottom: 6px; }
 .files-disk dd { margin: 0; font-size: 15px; font-weight: 600; color: #00695c; }
@@ -56,6 +58,7 @@
 /* Reserve confirmation space within the action column, allowing long labels to wrap as a group. */
 .files-action-controls, .files-actions-sizing { grid-area: 1 / 1; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
 .files-actions-sizing { visibility: hidden; pointer-events: none; }
+.files-action-controls [aria-disabled='true'] { opacity: .6; cursor: not-allowed; }
 .files-page a:not([data-slot='button']) { color: #00796b; font-weight: 600; }
 .files-empty { padding: 36px 16px; text-align: center; color: #546e6a; border: 1px dashed #a7d8d2; border-radius: 10px; }
 .files-empty a, .files-empty button { margin: 0 6px; }
@@ -83,13 +86,30 @@
   .files-actions-sizing { display: none; }
   .files-action-controls [data-slot='button'] { min-height: 44px; }
 }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-width: 900px) and (max-height: 480px) {
+  .files-page { padding: 12px; }
+  .files-container { padding: 20px 14px; }
+  .files-header { gap: 10px; margin-bottom: 12px; }
   .files-header h1 { font-size: 24px; }
-  .files-disk { padding: 14px; gap: 18px; }
+  .files-header .files-description { display: none; }
+  .files-actions { gap: 8px; }
+  .files-actions [data-slot='button'] { padding-inline: 10px; }
+  .files-location, .files-toolbar, .files-disk { margin-bottom: 10px; }
+  .files-toolbar { gap: 8px; }
+  .files-disk { padding: 0; }
+  .files-disk-toggle { display: flex; width: 100%; min-height: 44px; height: auto; justify-content: space-between; white-space: normal; text-align: start; }
+  .files-disk-toggle span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+  .files-disk-toggle[aria-expanded='true'] svg { transform: rotate(180deg); }
+  .files-disk-details { display: none; padding: 0 14px 14px; gap: 18px; }
+  .files-disk-details.is-expanded { display: flex; }
+  .files-disk .files-warning { margin: 0; padding: 0 12px 10px; }
   .files-disk dl { gap: 18px; }
   .files-disk-meter { flex-basis: 100%; min-width: 0; }
-  .files-toolbar input { flex-basis: 100%; }
+  .files-selection { padding: 7px 10px; margin-bottom: 12px; }
   .files-pagination button { padding: 8px 10px; }
+}
+@media (max-width: 600px) {
+  .files-toolbar input { flex-basis: 100%; }
 }
 .files-deletion-status .app-message { align-items: flex-start; flex-wrap: wrap; }
 .files-deletion-status .app-message > span { flex-basis: 200px; }

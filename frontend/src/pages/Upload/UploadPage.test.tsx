@@ -51,3 +51,22 @@ it('drops folders into the real queue and uploads equal filenames with their sep
   ]);
   expect(screen.getAllByText('上传成功')).toHaveLength(2);
 });
+
+it('opens the picker to upload more and keeps the completed batch until another file is selected', async () => {
+  render(<MemoryRouter><UploadQueueProvider><UploadPage /></UploadQueueProvider></MemoryRouter>);
+  const input = screen.getByLabelText('上传文件');
+  const showPicker = vi.spyOn(input, 'click').mockImplementation(() => {});
+  fireEvent.change(input, { target: { files: [new File(['hello'], 'first.txt')] } });
+  fireEvent.click(screen.getByRole('button', { name: '开始上传' }));
+  const more = await screen.findByRole('button', { name: '继续上传更多文件' });
+  more.focus();
+  fireEvent.click(more);
+  expect(showPicker).toHaveBeenCalledOnce();
+  expect(screen.getByText('first.txt')).toBeTruthy();
+  expect(document.activeElement).toBe(more);
+
+  fireEvent.change(input, { target: { files: [new File(['hello'], 'next.txt')] } });
+  expect(screen.queryByText('first.txt')).toBeNull();
+  expect(screen.getByText('next.txt')).toBeTruthy();
+  expect(document.activeElement).toBe(screen.getByRole('button', { name: '选择要上传的文件，支持多选' }));
+});

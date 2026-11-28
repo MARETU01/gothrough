@@ -1,6 +1,6 @@
 import { translateMessage } from '@/i18n/messages';
 import { useTranslation } from 'react-i18next';
-import type React from "react";
+import { useRef, type FC } from "react";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useSharedUploadQueue } from "@/contexts/UploadQueueContext";
 import { Link } from "react-router-dom";
@@ -12,8 +12,10 @@ import { StatusMessage } from "@/components/StatusMessage";
 import { FolderOpen, Files, Play, Pause, X, Upload, Check } from "lucide-react";
 import "./UploadPage.css";
 
-const UploadPage: React.FC = () => {
+const UploadPage: FC = () => {
   const { t } = useTranslation();
+  const pickerTrigger = useRef<HTMLButtonElement>(null);
+  const startNewBatch = useRef(false);
   const {
     items,
     globalPaused,
@@ -42,6 +44,11 @@ const UploadPage: React.FC = () => {
   } = useSharedUploadQueue();
 
   usePageTitle(t("文件上传 - GoThrough"));
+
+  function chooseFiles(newBatch = false) {
+    startNewBatch.current = newBatch;
+    openFilePicker();
+  }
 
   return (
     <main className="upload-page">
@@ -88,7 +95,7 @@ const UploadPage: React.FC = () => {
               >
                 <Upload aria-hidden="true" />{t("开始上传")}</Button>
             ) : successCount > 0 ? (
-              <Button type="button" variant="default" onClick={resetAll}>
+              <Button type="button" variant="default" onClick={() => chooseFiles(true)}>
                 <Check aria-hidden="true" />{t("继续上传更多文件")}</Button>
             ) : null)}
         </div>
@@ -113,9 +120,10 @@ const UploadPage: React.FC = () => {
           }}
         >
           <button
+            ref={pickerTrigger}
             type="button"
             className="upload-trigger"
-            onClick={openFilePicker}
+            onClick={() => chooseFiles()}
             aria-label={t("选择要上传的文件，支持多选")}
           >
             <span className="upload-icon" aria-hidden="true">
@@ -133,6 +141,11 @@ const UploadPage: React.FC = () => {
             onChange={(e) => {
               const files = e.target.files;
               if (!files || !files.length) return;
+              if (startNewBatch.current && items.length > 0 && successCount === items.length) {
+                pickerTrigger.current?.focus();
+                resetAll();
+              }
+              startNewBatch.current = false;
               handleSelection(files);
               e.target.value = "";
             }}

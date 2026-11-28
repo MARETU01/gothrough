@@ -4,7 +4,7 @@ import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import FilesPage from './FilesPage';
 import { deleteSelection, getDiskInfo, getFilePreview, listFiles, type FileBrowserQuery, type FileListData, type UploadedFile, type DiskInfo } from '@/services/files';
-import { DISK_REFRESH_INTERVAL_MS, FILES_REFRESH_INTERVAL_MS } from '@/config/files';
+import { DISK_REFRESH_INTERVAL_MS, FILE_SEARCH_DELAY_MS, FILES_REFRESH_INTERVAL_MS } from '@/config/files';
 
 const { listSource } = vi.hoisted(() => ({ listSource: vi.fn() }));
 
@@ -77,6 +77,29 @@ const openPage = (initialEntries = ['/files']) => {
 
 const advancePoll = (milliseconds = FILES_REFRESH_INTERVAL_MS) =>
   act(async () => { await vi.advanceTimersByTimeAsync(milliseconds); });
+
+it('coalesces keystrokes and keeps the previous results visible but inactive until the response arrives', async () => {
+  await openPollingPage();
+  let respond!: (value: FileFixture) => void;
+  listSource.mockImplementationOnce(() => new Promise<FileFixture>(resolve => { respond = resolve; }));
+  const input = screen.getByRole('searchbox');
+  fireEvent.change(input, { target: { value: '0' } });
+  fireEvent.change(input, { target: { value: '01' } });
+  expect(screen.getByText('文件 02.txt')).toBeTruthy();
+  expect(screen.getByRole('checkbox', { name: '全选当前页' })).toHaveProperty('disabled', true);
+  expect(screen.getByRole('button', { name: '删除 文件 02.txt' })).toHaveProperty('disabled', true);
+  expect(screen.getByRole('link', { name: '下载 文件 02.txt' }).hasAttribute('href')).toBe(false);
+  await advancePoll(FILE_SEARCH_DELAY_MS - 1);
+  expect(listFiles).toHaveBeenCalledTimes(1);
+  await advancePoll(1);
+  expect(listFiles).toHaveBeenCalledTimes(2);
+  expect(listFiles).toHaveBeenLastCalledWith(expect.any(AbortSignal), undefined, expect.objectContaining({ search: '01', page: 1 }));
+  expect(screen.getByText('文件 02.txt')).toBeTruthy();
+
+  await act(async () => { respond(makeData()); });
+  expect(screen.queryByText('文件 02.txt')).toBeNull();
+  expect(screen.getByRole('checkbox', { name: '选择 文件 01.txt' })).toHaveProperty('disabled', false);
+});
 
 it('shows long deletion progress, allows stopping, and resyncs partial changes', async () => {
   await openPollingPage();
@@ -387,7 +410,7 @@ it('shows load errors with a working retry and distinguishes empty search result
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '重新加载' })); });
   await screen.findByText('文件 01.txt');
   await act(async () => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } }); });
-  expect(screen.getByText('没有找到匹配的文件。')).toBeTruthy();
+  expect(await screen.findByText('没有找到匹配的文件。')).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '清除搜索' })); });
   await screen.findByText('文件 01.txt');
 });
@@ -423,6 +446,7 @@ it('renders the server order and requests a new sort without sorting the page lo
 it('updates files and storage silently, keeps search/sort/page, clamps deleted pages, and stops on unmount', async () => {
   const view = await openPollingPage();
   await act(async () => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: '文件' } }); });
+  await advancePoll(FILE_SEARCH_DELAY_MS);
   await act(async () => { fireEvent.change(screen.getByRole('combobox'), { target: { value: 'name_asc' } }); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '下一页' })); });
   const data = makeData();
