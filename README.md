@@ -2,74 +2,49 @@
 
 [![CI](https://img.shields.io/github/actions/workflow/status/MARETU01/gothrough/ci.yml?branch=main&logo=github&style=flat-square)](https://github.com/MARETU01/gothrough/actions/workflows/ci.yml)
 [![GitHub tag](https://img.shields.io/github/v/tag/MARETU01/gothrough?logo=github&style=flat-square)](https://github.com/MARETU01/gothrough/tags)
-[![Go version](https://img.shields.io/github/go-mod/go-version/MARETU01/gothrough?logo=go&style=flat-square)](https://github.com/MARETU01/gothrough/blob/main/go.mod)
-[![Docker Image Size](https://img.shields.io/docker/image-size/maretu01/gothrough?sort=semver&arch=amd64&logo=docker&style=flat-square)](https://hub.docker.com/r/maretu01/gothrough)
 [![Docker Pulls](https://img.shields.io/docker/pulls/maretu01/gothrough?logo=docker&style=flat-square)](https://hub.docker.com/r/maretu01/gothrough)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg?style=flat-square)](LICENSE)
 
-English | [简体中文](README.zh-CN.md)
+**Send files, links, and screenshots between your phone and computer.**
 
-A file transfer and shared clipboard tool built with Go + Gin and React + TypeScript, supporting both LAN and public internet deployments. Deploy it as a single executable with the frontend included.
+GoThrough is a self-hosted file transfer tool and shared clipboard. Run it on your computer, NAS, or server, then open the same address in a browser on each device.
 
-## Features
+[Download for Windows, macOS, or Linux](https://github.com/MARETU01/gothrough/releases/latest) · [Run with Docker](#run-with-docker) · [简体中文](README.zh-CN.md)
 
-- Concurrent chunked uploads for large files, file and folder drag-and-drop, multi-file queues, pause, resume, cancellation, and retries.
-- Folder uploads preserve directory structure. Browse files with search, sorting, pagination, multi-select ZIP downloads/deletion, and disk space information.
-- Preview XLSX workbooks across worksheets and edit basic cell values with conflict detection. See [Excel support and limits](doc/transfer.md#excel-preview-and-editing).
-- Share text and images across devices, including screenshot pasting, previews, copying, and downloads. History survives restarts.
-- Simplified Chinese and English interface; uploads continue during in-app navigation.
-- HTTP / HTTPS, YAML and environment configuration, and text / JSON logs.
+<img src="doc/readme-files.en.png" alt="The GoThrough file browser showing sample files, search, and download actions" width="680">
 
-## Use Cases
+## Quick start
 
-Transfer files across LAN or internet-connected devices, share text and screenshots between phones and computers, or host a sharing service for trusted visitors. For public deployments, enable an [access password](doc/configuration.md#access-password) and use HTTPS.
+### Download a release
 
-## Quick Start
+1. Download the archive for your system from the [latest release](https://github.com/MARETU01/gothrough/releases/latest).
+2. Extract it and keep the `config/` folder next to the executable. From the extracted directory, run `.\gothrough.exe` in Windows PowerShell or `./gothrough` on macOS or Linux. The executable includes the web interface.
+3. Open <http://localhost:9815> on the host computer.
 
-Clone the repository and enter the project directory, then choose one of the startup methods below:
+### Run with Docker
 
-```sh
-git clone https://github.com/MARETU01/gothrough.git
-cd gothrough
-```
-
-### Docker Compose
-
-With Docker installed and running:
+With Docker running, start GoThrough from the published image.
 
 ```sh
-docker compose up -d --build
+docker run -d --name gothrough --stop-timeout 40 -p 9815:9815 --mount type=volume,source=gothrough-data,target=/data maretu01/gothrough:latest
 ```
 
-Open `http://localhost:9815`. Data is stored in a Docker volume. `docker compose down` stops the service and preserves data; `docker compose down -v` deletes the volume.
+Open <http://localhost:9815>. The `gothrough-data` volume stores uploaded files and clipboard history. See the [Docker guide](doc/docker.md) for Compose, configuration, and HTTPS. On Windows, run the command in PowerShell.
 
-See [Docker deployment](doc/docker.md) for pulling images, changing ports, certificates, and volume permissions.
+### Try it from your phone
 
-### Build from Source
+On the same Wi-Fi or LAN, open `http://<host-IP>:9815` on your phone. Upload a photo, then open **Files** on your computer to download it. To send a link back, paste it into **Clipboard** on the computer and publish it. It will appear on your phone’s **Clipboard** page.
 
-Install Go, Node.js / npm, and GNU Make. See [build requirements](doc/build.md#requirements) for versions and Windows setup.
+For access over the internet, set an access password and serve GoThrough over HTTPS. [Network and access configuration](doc/configuration.md#lan-and-internet-access)
 
-```sh
-make build
+## What you can do
 
-# Linux / macOS
-./release/gothrough
+- **Transfer large files and folders.** Upload in concurrent chunks, queue multiple files, and pause, resume, cancel, or retry in the same session. Folder uploads keep their structure, and transfers continue as you switch pages within GoThrough.
+- **Find, preview, and download files.** Search and sort your files, download a selection as a ZIP, preview images, PDF, and supported media, or edit UTF-8 text and basic Excel cell values. [Supported formats and editing limits](doc/transfer.md#file-preview)
+- **Share text and screenshots.** Publish links, notes, and images to the shared clipboard. Clipboard history survives restarts. One-click copying requires HTTPS or `localhost` and browser permission. [Clipboard guide](doc/transfer.md#clipboard-api)
+- **Use a browser in English or Simplified Chinese.** The layout adapts to phones, tablets, and desktop screens.
 
-# Windows / Git Bash
-./release/gothrough.exe
-```
-
-Open `http://localhost:9815`. The frontend is included in the executable; Node.js is not needed on the deployment machine. Runtime configuration is in `release/config/config.yaml`. See [configuration](doc/configuration.md) for the listening address, TLS, and data directory.
-
-### Access from Other Devices
-
-On the same LAN, open `http://<server-IP>:9815`. Internet access requires a public endpoint or tunnel and firewall access; a domain is optional. `localhost` works only on the server itself. See [LAN and internet access](doc/configuration.md#lan-and-internet-access).
-
-## Shared Clipboard
-
-Publish text, paste screenshots, or select PNG/JPEG files on the clipboard page for other devices using the same service. The app receives clipboard content when you paste it, and shares it when you publish it. One-click copying requires HTTPS or localhost and browser permission. When the clipboard API is unavailable, the page offers manual copying for text and open/download actions for images. See [image limits and backups](doc/configuration.md#image-clipboard) and [clipboard APIs](doc/transfer.md#clipboard-api).
-
-## Limitations
+## Before you deploy
 
 - An optional site-wide password protects access, without separate accounts or per-user file isolation. Unlocked visitors can view, upload, and delete shared content. See [access password](doc/configuration.md#access-password).
 - Uploads cannot resume after a browser refresh or server restart. Startup clears temporary uploads.
@@ -83,7 +58,7 @@ Publish text, paste screenshots, or select PNG/JPEG files on the clipboard page 
 | [Configuration](doc/configuration.md) | Configuration files, environment variables, data directories, and backups |
 | [Docker Deployment](doc/docker.md) | Image builds and publishing, Compose, persistence, and HTTPS |
 | [Logging](doc/logging.md) | Log configuration, request correlation, and troubleshooting |
-| [Build and Checks](doc/build.md) | Development requirements, build commands, tests, and CI |
+| [Build and Checks](doc/build.md) | Build from source, development requirements, tests, and CI |
 | [Architecture](doc/architecture.md) | Directory responsibilities, dependencies, and state ownership |
 | [Frontend Development](frontend/README.md) | Local development, code entry points, and internationalization |
 | [Transfer and APIs](doc/transfer.md) | Upload and clipboard APIs, protocols, and resource limits |
