@@ -43,6 +43,8 @@ test('navigation works with touch widths, keyboard dismissal, and English text',
 });
 
 test('uploads, previews, edits, and downloads a file, then publishes clipboard text', async ({ page }, testInfo) => {
+  // Resizing WebKit and capturing both language layouts can exceed the default timeout.
+  test.setTimeout(60_000);
   const name = `文件 with spaces-${testInfo.project.name}-${Date.now()}.txt`;
   await navigate(page, '/upload');
   await page.getByLabel('上传文件', { exact: true }).setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from('original text') });
@@ -110,6 +112,63 @@ test('uploads, previews, edits, and downloads a file, then publishes clipboard t
   await expect(page.locator('.clipboard-entry pre').filter({ hasText: text })).toBeVisible();
   await page.getByRole('button', { name: '手动复制记录 1', exact: true }).click();
   await expect(page.locator('#clipboard-manual-text')).toHaveValue(text);
+});
+
+test('fits file and clipboard controls in compact layouts', async ({ page }) => {
+  for (const language of ['zh-CN', 'en']) {
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.getByRole('combobox', { name: /界面语言|Interface language/ }).selectOption(language);
+    await expect(page.locator('html')).toHaveAttribute('lang', language);
+    await page.locator('.navigation a[href="/files"]').click();
+    const diskToggle = page.locator('.files-disk-toggle');
+    const meter = page.locator('.files-disk-meter');
+    await expect(meter).toBeVisible();
+    for (const [width, height] of [[320, 568], [667, 375]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+      await expect(diskToggle).toHaveAttribute('aria-expanded', 'false');
+      await expect(meter).toBeHidden();
+      expect(await page.getByRole('searchbox').evaluate(element => element.getBoundingClientRect().bottom + scrollY)).toBeLessThan(height);
+      await diskToggle.click();
+      await expect(meter).toBeVisible();
+      await diskToggle.click();
+    }
+    await page.setViewportSize({ width: 1280, height: 844 });
+    await page.locator('.navigation a[href="/clipboard"]').click();
+    await expect(page.locator('#clipboard-image')).toBeEnabled();
+    for (const [width, height] of [[320, 568], [360, 640], [667, 375], [768, 1024]]) {
+      await page.setViewportSize({ width, height });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+    }
+  }
+});
+
+test('keeps navigation and the upload queue available if a page module fails', async ({ page }, testInfo) => {
+  let releaseChunk!: () => void;
+  const holdChunk = new Promise<void>(resolve => { releaseChunk = resolve; });
+  let chunkStarted = false;
+  await page.route('**/api/upload/chunk?*', async route => {
+    chunkStarted = true;
+    await holdChunk;
+    await route.continue().catch(() => {});
+  });
+  await page.route(url => url.pathname.endsWith('/src/pages/Files/FilesPage.tsx'), route => route.abort());
+  const name = `route-error-${testInfo.project.name}-${Date.now()}.txt`;
+  try {
+    await navigate(page, '/upload');
+    await page.getByLabel('上传文件', { exact: true }).setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from('continue in background') });
+    await page.getByRole('button', { name: '开始上传', exact: true }).click();
+    await expect.poll(() => chunkStarted).toBe(true);
+    await navigate(page, '/files');
+    await expect(page.getByRole('alert')).toContainText('此页面加载失败');
+    await expect(page.getByRole('navigation', { name: '主导航' })).toBeVisible();
+    await navigate(page, '/upload');
+    await expect(page.getByRole('button', { name: '全部暂停', exact: true })).toBeVisible();
+    releaseChunk();
+    await expect(page.getByText('上传成功', { exact: true })).toBeVisible();
+  } finally {
+    releaseChunk();
+  }
 });
 
 test('resumes the same upload after unlocking and skips chunks already stored', async ({ page }, testInfo) => {
