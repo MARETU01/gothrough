@@ -1,8 +1,8 @@
 # Docker Deployment
 
-English | [简体中文](docker.zh-CN.md)
+English | [简体中文](DOCKER.zh-CN.md)
 
-[Back to the project README](../README.md)
+[Documentation index](README.md) · [Project README](../README.md)
 
 Install and start Docker Engine or Docker Desktop with Linux container support. Run commands from the project root.
 
@@ -24,7 +24,7 @@ GOTHROUGH_HTTP_PORT=9000 docker compose up -d
 
 `GOTHROUGH_HTTP_PORT` controls only the Compose port mapping; it does not configure the backend's listening port. If you change the container's listening port in the configuration file, also change the right-hand side of the port mapping in `compose.yaml`.
 
-The container supports LAN and internet access. The default port mapping binds all host interfaces; public reachability also depends on security groups, firewalls, and router mappings. Configure an access password and HTTPS for public deployments; see [LAN and internet access](configuration.md#lan-and-internet-access). If a reverse proxy runs on the host, you can change the mapping to `127.0.0.1:9815:9815` and expose the proxy as the public endpoint; keep the listener inside the container on `0.0.0.0`.
+The container supports LAN and internet access. The default port mapping binds all host interfaces; public reachability also depends on security groups, firewalls, and router mappings. Configure an access password and HTTPS for public deployments; see [LAN and internet access](CONFIGURATION.md#lan-and-internet-access). If a reverse proxy runs on the host, you can change the mapping to `127.0.0.1:9815:9815` and expose the proxy as the public endpoint; keep the listener inside the container on `0.0.0.0`.
 
 ## Persistent Data
 
@@ -72,7 +72,7 @@ docker run -d --name gothrough \
   gothrough:local
 ```
 
-Examples using the same container name are alternatives; do not run them together. Restart or recreate the container after configuration changes. See the [configuration guide](configuration.md) for the full port and TLS rules.
+Examples using the same container name are alternatives; do not run them together. Restart or recreate the container after configuration changes. See the [configuration guide](CONFIGURATION.md) for the full port and TLS rules.
 
 ### HTTPS
 
@@ -118,7 +118,7 @@ docker run -d --name gothrough \
 
 Open `http://localhost:9815`. The container runs as UID/GID `10001:10001`. Docker allows up to 40 seconds for the container to stop, accommodating the application's own 30-second grace period for active requests.
 
-For containers started with `docker run`, view logs with `docker logs -f --tail=100 gothrough`. See above for Compose log commands and the [logging guide](logging.md) for formats and rotation settings.
+For containers started with `docker run`, view logs with `docker logs -f --tail=100 gothrough`. See above for Compose log commands and the [logging guide](LOGGING.md) for formats and rotation settings.
 
 ### Use a Published Image
 
@@ -161,7 +161,7 @@ If login or publishing fails, check that both secrets exist, the token is valid 
 
 ### Validation and Tag Rules
 
-Before publishing, amd64 containers are tested for page access, uploads, downloads, and restart persistence. The arm64 image is built without a separate container functional test. See [build and checks](build.md#checks-and-continuous-integration) for CI coverage.
+Before publishing, amd64 containers are tested for page access, uploads, downloads, and restart persistence. The arm64 image is built without a separate container functional test. See [build and checks](DEVELOPMENT.md#checks-and-continuous-integration) for CI coverage.
 
 Version tags use `vMAJOR.MINOR.PATCH` with an optional `-prerelease` identifier. Numeric leading zeros, `+build` metadata, and names exceeding Docker's tag length limit are rejected. See [image-tags.sh](../.github/scripts/image-tags.sh) for the rules.
 

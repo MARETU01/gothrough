@@ -2,20 +2,20 @@
 
 English | [简体中文](README.zh-CN.md)
 
-[Back to the project README](../README.md)
+[Documentation index](../docs/README.md) · [Project README](../README.md)
 
 React, TypeScript, and Vite frontend with upload, file list, and shared clipboard pages.
 
 ## Development and Checks
 
-See the [build requirements](../doc/build.md#requirements). Start `go run ./cmd` from the project root, then run these commands from `frontend`:
+See the [build requirements](../docs/DEVELOPMENT.md#requirements). Start `go run ./cmd` from the project root, then run these commands from `frontend`:
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Vite proxies `/api` to `http://127.0.0.1:9815` by default; see the [development proxy configuration](../doc/configuration.md#frontend-development-proxy) to change it. The default release embeds the frontend in Go and needs no additional proxy. Separate frontend deployments require an `/api` reverse proxy and page route fallback.
+Vite proxies `/api` to `http://127.0.0.1:9815` by default; see the [development proxy configuration](../docs/CONFIGURATION.md#frontend-development-proxy) to change it. The default release embeds the frontend in Go and needs no additional proxy. Separate frontend deployments require an `/api` reverse proxy and page route fallback.
 
 ```sh
 npm test
@@ -23,7 +23,7 @@ npm run build
 npm run lint
 ```
 
-Tests use Vitest, jsdom, and React Testing Library. See [checks and CI](../doc/build.md#checks-and-continuous-integration) for project-wide validation.
+Tests use Vitest, jsdom, and React Testing Library. See [checks and CI](../docs/DEVELOPMENT.md#checks-and-continuous-integration) for project-wide validation.
 
 ## Code Entry Points
 
@@ -45,9 +45,9 @@ Tests use Vitest, jsdom, and React Testing Library. See [checks and CI](../doc/b
 | `src/components/DraftRecovery.tsx` | Draft copying/export, manual clipboard fallback, and cancellable comparison snapshots that preserve the editor's base version |
 | `src/components/FilePreview.tsx`, `MediaPreview.tsx` | Text save confirmation with recoverable drafts, cancellable media diagnostics, and in-place preview retry |
 
-Add features to `src/config/features.ts` and the Go SPA fallback allowlist in `internal/router/web.go`; shared definitions store translation keys. Update uploads through named `UploadTask` methods; the task and engine have no React or localization runtime dependencies. See [state ownership](../doc/architecture.md#frontend-state).
+Add features to `src/config/features.ts` and the Go SPA fallback allowlist in `internal/router/web.go`; shared definitions store translation keys. Update uploads through named `UploadTask` methods; the task and engine have no React or localization runtime dependencies. See [state ownership](../docs/ARCHITECTURE.md#frontend-state).
 
-Requests, responses, and recovery rules belong to [Transfer and APIs](../doc/transfer.md). Pages call `src/services/`; tests use server-paginated responses.
+Requests, responses, and recovery rules belong to [Transfer and APIs](../docs/TRANSFER.md). Pages call `src/services/`; tests use server-paginated responses.
 
 File lists use cards at widths up to 1024px and tables on wider screens. Disk statistics start collapsed at widths up to 600px and in short landscape viewports, with an available-space summary below the search controls. Desktop action columns have bounded widths and wrapping confirmation controls. Browser tests cover both sides of the table breakpoint, narrow clipboard layouts, Chinese/English labels, and deletion confirmation.
 

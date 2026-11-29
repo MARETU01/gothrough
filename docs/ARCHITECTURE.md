@@ -1,8 +1,8 @@
-# Directories and Layers
+# Architecture
 
-English | [简体中文](architecture.zh-CN.md)
+English | [简体中文](ARCHITECTURE.zh-CN.md)
 
-[Back to the project README](../README.md)
+[Documentation index](README.md) · [Project README](../README.md)
 
 ## Responsibilities
 
@@ -28,7 +28,7 @@ English | [简体中文](architecture.zh-CN.md)
 
 Startup follows `config.Load → app.PrepareStorage → services → handlers → router`. After validating configuration and certificates, reserve the listen port before preparing storage. `PrepareStorage` acquires the data root's exclusive OS lock before checking storage and cleaning temporary uploads. The application holds the lock through shutdown. Clipboard initialization is independent of file storage. If it fails, only clipboard routes return `503 CLIPBOARD_UNAVAILABLE`.
 
-After HTTP startup, embedded builds can ask the operating system to open the web interface. The launcher runs independently of HTTP requests. A launcher startup failure generates a `server.browser_open_failed` warning, and the HTTP service remains available. [Browser launch settings](configuration.md#opening-the-browser-on-startup)
+After HTTP startup, embedded builds can ask the operating system to open the web interface. The launcher runs independently of HTTP requests. A launcher startup failure generates a `server.browser_open_failed` warning, and the HTTP service remains available. [Browser launch settings](CONFIGURATION.md#opening-the-browser-on-startup)
 
 Services own path validation, `os.Root` confinement, and regular-file checks. Download handlers call the service's `OpenFile`, close its handle, and handle headers, Range, and previews. Upload and file handlers share one `FileService` so publication, reservations, editing, deletion, and directory cleanup remain coordinated.
 
@@ -48,7 +48,7 @@ Scans retain native modification times for listing and directory sorting, avoidi
 
 Handlers share storage-error mapping in `errors.go`, with operation-specific fallback codes/messages; full causes stay in logs. Fixed upload limits belong to `service/limits.go`, request body limits to HTTP handlers, and deployment settings to `config/`.
 
-See [Transfer and APIs](transfer.md) for wire formats, limits, and recovery rules.
+See [Transfer and APIs](TRANSFER.md) for wire formats, limits, and recovery rules.
 
 ## Frontend State
 
@@ -62,4 +62,4 @@ The file page shares duplicate-request prevention, per-item result handling, and
 
 The upload Provider lives outside the router. The layout catches page-loading errors around its outlet so navigation and transfers remain available. The queue and engine share `UploadTask`; consumers read its fields and collections, while named lifecycle operations update related fields and notify together. Byte progress is throttled, acknowledgements notify immediately, and clock/speed samples are batched for React snapshots.
 
-The queue lives above the access gate. Authentication expiry aborts active requests and pauses scheduling while keeping the original files and session IDs. Unlocking reconciles active transfers against server chunk state and resumes scheduling. Explicit logout clears the queue. Retain late initialization receipts for cleanup or recovery. Uncertain completion retries the original session. A definitive missing-chunk response allows one repair pass per attempt. The Hook owns React updates, timing, notices, and unmount handling. See [frontend development](../frontend/README.md) and [transfer](transfer.md).
+The queue lives above the access gate. Authentication expiry aborts active requests and pauses scheduling while keeping the original files and session IDs. Unlocking reconciles active transfers against server chunk state and resumes scheduling. Explicit logout clears the queue. Retain late initialization receipts for cleanup or recovery. Uncertain completion retries the original session. A definitive missing-chunk response allows one repair pass per attempt. The Hook owns React updates, timing, notices, and unmount handling. See [frontend development](../frontend/README.md) and [transfer](TRANSFER.md).

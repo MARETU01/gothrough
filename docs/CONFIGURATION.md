@@ -1,8 +1,8 @@
 # Server and Data Directory Configuration
 
-English | [简体中文](configuration.zh-CN.md)
+English | [简体中文](CONFIGURATION.zh-CN.md)
 
-[Back to the project README](../README.md)
+[Documentation index](README.md) · [Project README](../README.md)
 
 Run examples from the repository root. Edit the configuration used by your deployment:
 
@@ -25,7 +25,7 @@ GoThrough supports both LAN and public internet deployments, without restricting
 
 For public deployments, enable an [access password](#access-password) and provide HTTPS through the built-in TLS support or a reverse proxy. Reverse proxies must preserve the original Host and serve the frontend and `/api` under the same domain. If the proxy runs on the same host, the backend can bind to `127.0.0.1`, exposing only the proxy endpoint. Listener settings do not configure router mappings or automatically make the server publicly reachable.
 
-Docker port mapping and volume setup are covered in [Docker deployment](docker.md).
+Docker port mapping and volume setup are covered in [Docker deployment](DOCKER.md).
 
 ## Opening the Browser on Startup
 
@@ -76,7 +76,7 @@ Configuration files are selected in this order: the path passed to `-config` →
 
 Field precedence is **environment variables > YAML configuration > built-in defaults**. Set TLS through `server.tls.enabled` or `GOTHROUGH_TLS_ENABLED`. An empty environment variable still counts as an explicit override; an empty port or an invalid boolean causes an error.
 
-The `logging` section controls log levels, text or JSON format, successful-request access logs, and optional rotating files. See the [logging guide](logging.md) for settings and environment variables. Relative log file paths are resolved from the data root.
+The `logging` section controls log levels, text or JSON format, successful-request access logs, and optional rotating files. See the [logging guide](LOGGING.md) for settings and environment variables. Relative log file paths are resolved from the data root.
 
 ## Data Directory
 

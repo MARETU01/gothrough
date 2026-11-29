@@ -1,8 +1,8 @@
 # 日志
 
-[English](logging.md) | 简体中文
+[English](LOGGING.md) | 简体中文
 
-[返回项目首页](../README.zh-CN.md)
+[文档索引](README.zh-CN.md) · [项目首页](../README.zh-CN.md)
 
 后端默认向标准输出写入文本日志，可配置 JSON 格式及滚动文件。
 

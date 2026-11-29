@@ -1,4 +1,4 @@
-# Environment variables override these values; see doc/configuration.md.
+# Environment variables override these values; see docs/CONFIGURATION.md.
 
 server:
   host: 0.0.0.0

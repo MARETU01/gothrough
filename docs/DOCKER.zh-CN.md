@@ -1,8 +1,8 @@
 # Docker 部署
 
-[English](docker.md) | 简体中文
+[English](DOCKER.md) | 简体中文
 
-[返回项目首页](../README.zh-CN.md)
+[文档索引](README.zh-CN.md) · [项目首页](../README.zh-CN.md)
 
 需要安装并启动支持 Linux 容器的 Docker Engine 或 Docker Desktop。以下命令在项目根目录执行。
 
@@ -24,7 +24,7 @@ GOTHROUGH_HTTP_PORT=9000 docker compose up -d
 
 `GOTHROUGH_HTTP_PORT` 只用于 Compose 端口映射，不是后端监听端口配置。若修改配置文件中的容器监听端口，也要相应修改 `compose.yaml` 的端口映射右侧。
 
-容器服务支持局域网和公网访问。默认端口映射绑定宿主机所有网卡；公网是否可达还取决于云安全组、防火墙和路由器映射。公网部署请配置访问口令和 HTTPS，详见[局域网与公网访问](configuration.zh-CN.md#局域网与公网访问)。若反向代理运行在宿主机上，可将端口映射改为 `127.0.0.1:9815:9815`，由代理提供公网入口；容器内仍监听 `0.0.0.0`。
+容器服务支持局域网和公网访问。默认端口映射绑定宿主机所有网卡；公网是否可达还取决于云安全组、防火墙和路由器映射。公网部署请配置访问口令和 HTTPS，详见[局域网与公网访问](CONFIGURATION.zh-CN.md#局域网与公网访问)。若反向代理运行在宿主机上，可将端口映射改为 `127.0.0.1:9815:9815`，由代理提供公网入口；容器内仍监听 `0.0.0.0`。
 
 ## 持久化目录
 
@@ -72,7 +72,7 @@ docker run -d --name gothrough \
   gothrough:local
 ```
 
-同一容器名的示例是替代方案，不要同时执行。配置修改后需重启或重新创建容器。端口和 TLS 的完整规则见[配置说明](configuration.zh-CN.md)。
+同一容器名的示例是替代方案，不要同时执行。配置修改后需重启或重新创建容器。端口和 TLS 的完整规则见[配置说明](CONFIGURATION.zh-CN.md)。
 
 ### HTTPS
 
@@ -118,7 +118,7 @@ docker run -d --name gothrough \
 
 访问 `http://localhost:9815`。容器以 UID/GID `10001:10001` 运行。程序退出时可获得最多 40 秒的停止宽限期，配合应用自身的 30 秒请求等待时间。
 
-使用 `docker run` 启动时，通过 `docker logs -f --tail=100 gothrough` 查看日志。Compose 的日志命令见上文；日志格式及轮转配置见[日志说明](logging.zh-CN.md)。
+使用 `docker run` 启动时，通过 `docker logs -f --tail=100 gothrough` 查看日志。Compose 的日志命令见上文；日志格式及轮转配置见[日志说明](LOGGING.zh-CN.md)。
 
 ### 使用已发布镜像
 
@@ -161,7 +161,7 @@ docker buildx build --platform linux/arm64 -t gothrough:arm64 --load .
 
 ### 验证与标签规则
 
-发布前验证 amd64 容器的页面访问、上传下载及重启持久化；arm64 仅构建，不另做容器功能测试。CI 检查范围见[构建与检查](build.zh-CN.md#检查与持续集成)。
+发布前验证 amd64 容器的页面访问、上传下载及重启持久化；arm64 仅构建，不另做容器功能测试。CI 检查范围见[构建与检查](DEVELOPMENT.zh-CN.md#检查与持续集成)。
 
 版本标签格式为 `v主版本.次版本.修订版本`，可带 `-预发布标识`；不接受数字前导零、`+build` 元数据或超出 Docker 标签长度的名称。规则见 [image-tags.sh](../.github/scripts/image-tags.sh)。
 
