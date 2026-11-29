@@ -1,0 +1,45 @@
+name: Bug
+description: Report unexpected behavior in GoThrough / 反馈 GoThrough 中遇到的问题
+labels: [bug]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: GoThrough version / GoThrough 版本
+      description: Provide a release version, Docker image tag, or source commit. 请填写发布版本、镜像标签或源码提交。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment / 部署方式
+      options:
+        - Release executable / 发布版可执行文件
+        - Docker or Compose / Docker 或 Compose
+        - Source build or local development / 源码构建或本地开发
+        - Other / 其他
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment / 运行环境
+      description: Provide the server OS and architecture, plus the browser and device if relevant. 请填写服务端系统与架构，若问题涉及网页，也请注明浏览器和设备。
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Problem and steps to reproduce / 问题与复现步骤
+      description: Describe the steps, expected behavior, and actual result. 请说明复现步骤、预期行为和实际结果。
+    validations:
+      required: true
+
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Logs and screenshots / 日志与截图
+      description: Share relevant logs, screenshots, or an X-Request-ID if available. Remove passwords, session cookies, and personal data before posting. 可附相关日志、截图或 X-Request-ID。请先移除口令、会话 Cookie 和个人信息。

@@ -1,0 +1,25 @@
+name: Feature Request
+description: Suggest an improvement to GoThrough / 提交 GoThrough 的改进建议
+labels: [enhancement]
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case / 使用场景
+      description: What are you trying to do and what makes it difficult today? 请说明你想完成的操作和目前遇到的困难。
+    validations:
+      required: true
+
+  - type: textarea
+    id: desired-behavior
+    attributes:
+      label: Desired behavior / 期望行为
+      description: Describe how you would like GoThrough to work in this situation. 请描述你希望 GoThrough 在这种情况下如何工作。
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives or examples / 替代方案或示例
+      description: Share any workarounds, examples, or mockups that help explain the request. 可提供现有替代方案、示例或界面草图。
