@@ -13,7 +13,7 @@ async function upload(page: Page, name: string, bytes: Buffer) {
   await page.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
 }
 
-test('backs up and compares a real text conflict while keeping local edits', async ({ page }, testInfo) => {
+test('backs up and compares a real text conflict while keeping local edits', { tag: '@desktop-only' }, async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('gothrough.language', 'en'));
   const name = `conflict-${testInfo.project.name}-${Date.now()}.txt`;
   await upload(page, name, Buffer.from('original text\n'));
@@ -57,7 +57,7 @@ test('backs up and compares a real text conflict while keeping local edits', asy
   expect((await (await page.request.get(url + '?preview=info')).json()).text).toBe('remote edit\n');
 });
 
-test('navigates a workbook using the keyboard, exports its typed draft and saves with a shortcut', async ({ page }, testInfo) => {
+test('navigates a workbook using the keyboard, exports its typed draft and saves with a shortcut', { tag: '@desktop-only' }, async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('gothrough.language', 'en'));
   const name = `keys-${testInfo.project.name}-${Date.now()}.xlsx`;
   await upload(page, name, await readFile(new URL('./fixtures/basic.xlsx', import.meta.url)));

@@ -143,7 +143,7 @@ test('fits file and clipboard controls in compact layouts', async ({ page }) => 
   }
 });
 
-test('keeps navigation and the upload queue available if a page module fails', async ({ page }, testInfo) => {
+test('keeps navigation and the upload queue available if a page module fails', { tag: '@desktop-only' }, async ({ page }, testInfo) => {
   let releaseChunk!: () => void;
   const holdChunk = new Promise<void>(resolve => { releaseChunk = resolve; });
   let chunkStarted = false;
@@ -199,7 +199,7 @@ test('resumes the same upload after unlocking and skips chunks already stored', 
   expect(chunkRequests).toBe(1);
 });
 
-test('repairs a missing chunk within the original upload session', async ({ page }, testInfo) => {
+test('repairs a missing chunk within the original upload session', { tag: '@desktop-only' }, async ({ page }, testInfo) => {
   const name = `repair-${testInfo.project.name}-${Date.now()}.txt`;
   const sessions: string[] = [];
   let initRequests = 0;
@@ -222,7 +222,7 @@ test('repairs a missing chunk within the original upload session', async ({ page
   expect(sessions).toEqual([sessions[0], sessions[0]]);
 });
 
-test('keeps active transfers when logout is cancelled and locks after confirmation', async ({ page }) => {
+test('keeps active transfers when logout is cancelled and locks after confirmation', { tag: '@desktop-only' }, async ({ page }) => {
   let release!: () => void;
   let started = false;
   const gate = new Promise<void>(resolve => { release = resolve; });
@@ -246,7 +246,7 @@ test('keeps active transfers when logout is cancelled and locks after confirmati
   } finally { release(); }
 });
 
-test('browses server-side directory pages and searches full paths', async ({ page }, testInfo) => {
+test('browses server-side directory pages and searches full paths', { tag: '@desktop-only' }, async ({ page }, testInfo) => {
   const directory = `paged-${testInfo.project.name}-${Date.now()}`;
   for (let index = 0; index < 25; index++) {
     const filename = `file-${String(index).padStart(2, '0')}.txt`;

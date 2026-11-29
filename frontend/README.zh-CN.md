@@ -62,7 +62,9 @@ npm run test:e2e
 
 Playwright 启动独立的 Go API（19815 端口）和 Vite（5183 端口），这两个端口不能已被占用。测试编译可执行文件，并在忽略的 `.e2e-runtime/` 下生成独立配置和数据，不读取本地部署配置，也不继承 `GOTHROUGH_*` 覆盖设置。测试输出和失败追踪放在忽略的 `test-results/`。删除这些生成目录前应先停止测试进程。
 
-测试覆盖桌面 Chromium、手机 Chromium 和手机尺寸 WebKit：导航与语言切换，上传、预览、编辑、下载，多选 ZIP 下载与删除，手动复制降级，上传中取消及确认退出，以及服务端分页和搜索。这些属于浏览器模拟，不等于真机认证。CI 使用 `--with-deps` 安装浏览器依赖，并在 Vitest 之外独立运行；`make test` 不包含浏览器测试。
+桌面 Chromium 运行完整套件。手机 Chromium 和手机尺寸的 WebKit 覆盖受浏览器行为影响的场景，包括紧凑布局、触摸手势、预览、上传恢复和下载。只需在桌面覆盖的用例使用 `@desktop-only` 标签。移动端运行使用浏览器模拟。
+
+CI 安装 Chromium 无头版本、WebKit 及其系统依赖。浏览器流程测试独立于 `make test` 中的 Vitest 检查。
 
 ## 国际化
 
