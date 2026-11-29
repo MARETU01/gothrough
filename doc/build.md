@@ -26,7 +26,7 @@ make build
 ./release/gothrough
 ```
 
-The build installs dependencies, generates frontend assets, and compiles Go with `embedweb`. Open `http://localhost:9815`. Deploy the executable, configuration, and certificates with read/write access to the data directory; see [configuration](configuration.md). Deployment needs no Node.js.
+The build installs dependencies, generates frontend assets, and compiles Go with `embedweb`. When run on a desktop, the executable opens `http://localhost:9815` by default. Deploy the executable, configuration, and certificates with read/write access to the data directory. Deployment needs no Node.js. [Configuration and browser launch settings](configuration.md#opening-the-browser-on-startup)
 
 The default configuration is copied to `config/config.yaml` under the output directory without overwriting an existing file. Configuration, certificates, and runtime data remain external.
 

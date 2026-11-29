@@ -28,6 +28,8 @@
 
 启动顺序为 `config.Load → app.PrepareStorage → 服务 → 处理器 → 路由`。校验配置和证书后，先占用监听端口，再准备存储。`PrepareStorage` 取得数据根目录的操作系统独占锁后，才检查存储并清理临时上传，锁在服务关停后释放。剪贴板独立初始化，失败时仅剪贴板接口返回 `503 CLIPBOARD_UNAVAILABLE`。
 
+HTTP 服务启动后，内嵌版可调用系统打开网页。浏览器启动器独立于 HTTP 请求运行。启动器执行失败时记录 `server.browser_open_failed` 警告，HTTP 服务仍可访问。 [浏览器启动设置](configuration.zh-CN.md#启动时打开浏览器)
+
 服务负责路径校验、`os.Root` 根目录约束及普通文件检查。下载处理器调用服务的 `OpenFile`，关闭返回的句柄，并处理响应头、Range 和预览。上传与文件处理器共用一个 `FileService`，统一协调发布、路径预留、编辑、删除和目录回收。
 
 ## 锁与资源释放

@@ -19,7 +19,7 @@ GoThrough is a self-hosted file transfer tool and shared clipboard. Run it on yo
 
 1. Download the archive for your system from the [latest release](https://github.com/MARETU01/gothrough/releases/latest).
 2. Extract it and keep the `config/` folder next to the executable. From the extracted directory, run `.\gothrough.exe` in Windows PowerShell or `./gothrough` on macOS or Linux. The executable includes the web interface.
-3. Open <http://localhost:9815> on the host computer.
+3. GoThrough opens the web interface in your default browser on startup. You can also open <http://localhost:9815> on the host computer. [Browser launch settings](doc/configuration.md#opening-the-browser-on-startup)
 
 ### Run with Docker
 

@@ -28,6 +28,8 @@ English | [简体中文](architecture.zh-CN.md)
 
 Startup follows `config.Load → app.PrepareStorage → services → handlers → router`. After validating configuration and certificates, reserve the listen port before preparing storage. `PrepareStorage` acquires the data root's exclusive OS lock before checking storage and cleaning temporary uploads. The application holds the lock through shutdown. Clipboard initialization is independent of file storage. If it fails, only clipboard routes return `503 CLIPBOARD_UNAVAILABLE`.
 
+After HTTP startup, embedded builds can ask the operating system to open the web interface. The launcher runs independently of HTTP requests. A launcher startup failure generates a `server.browser_open_failed` warning, and the HTTP service remains available. [Browser launch settings](configuration.md#opening-the-browser-on-startup)
+
 Services own path validation, `os.Root` confinement, and regular-file checks. Download handlers call the service's `OpenFile`, close its handle, and handle headers, Range, and previews. Upload and file handlers share one `FileService` so publication, reservations, editing, deletion, and directory cleanup remain coordinated.
 
 ## Locks and Resource Release

@@ -14,7 +14,7 @@ docker compose logs -f
 docker compose down
 ```
 
-Open `http://localhost:9815` after startup. Compose mounts the project's `config/config.yaml` as read-only configuration and creates one shared data volume. `docker compose down` preserves the volume by default. **`docker compose down -v` deletes the volume, including uploaded files and clipboard history.**
+Open `http://localhost:9815` after startup. The Docker image disables automatic browser launch by default. Compose mounts the project's `config/config.yaml` as read-only configuration and creates one shared data volume. `docker compose down` preserves the volume by default. **`docker compose down -v` deletes the volume, including uploaded files and clipboard history.**
 
 The default mapping connects host port 9815 to container port 9815. To change only the host port:
 

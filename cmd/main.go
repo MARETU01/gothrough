@@ -39,11 +39,17 @@ func run() (runErr error) {
 		}
 	}()
 	configPath := flag.String("config", "", "YAML config path (or GOTHROUGH_CONFIG)")
+	open := flag.Bool("open", false, "override server.open_browser for builds with an embedded frontend")
 	flag.Parse()
 	settings, err := config.Load(*configPath)
 	if err != nil {
 		return err
 	}
+	flag.Visit(func(f *flag.Flag) {
+		if f.Name == "open" {
+			settings.Server.OpenBrowser = *open
+		}
+	})
 	logger, closer, err := logging.New(settings.Logging, os.Stdout)
 	if err != nil {
 		return err
@@ -110,6 +116,9 @@ func serve(ctx context.Context, settings *config.Settings) error {
 			errorsCh <- server.Serve(listener)
 		}
 	}()
+	if settings.Server.OpenBrowser && ctx.Err() == nil {
+		openBrowser(ctx, protocol, settings.Server.Host, listener.Addr().(*net.TCPAddr).Port)
+	}
 	select {
 	case err := <-errorsCh:
 		if !errors.Is(err, http.ErrServerClosed) {

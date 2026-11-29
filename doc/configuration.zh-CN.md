@@ -27,6 +27,12 @@ GoThrough 支持局域网和公网部署，没有按客户端来源限制为局�
 
 端口映射与数据卷设置见 [Docker 部署](docker.zh-CN.md)。
 
+## 启动时打开浏览器
+
+内嵌前端的版本在 Windows、macOS 和有桌面会话的 Linux 上启动时，会用默认浏览器打开网页。地址使用实际监听端口和配置的 HTTP 或 HTTPS 协议，监听所有网卡时使用 `localhost`。Docker 默认关闭这项功能，无图形会话的 Linux 会跳过这一步。
+
+在实际加载的 YAML 配置中将 `server.open_browser` 设为 `false` 可关闭此功能，也可用 `GOTHROUGH_OPEN_BROWSER=false` 覆盖配置。单次启动可传入 `-open=false` 关闭，或传入 `-open` 启用。显式传入的命令行参数优先于环境变量和 YAML。
+
 ## 访问口令
 
 默认关闭访问保护。设置环境变量 `GOTHROUGH_ACCESS_PASSWORD`，或在配置文件中添加：
@@ -88,6 +94,7 @@ storage:
 | `GOTHROUGH_DATA_DIR` | 数据根目录，覆盖 `storage.data_dir`；不能为空 |
 | `GOTHROUGH_HOST` | 监听 IP 或主机名，不含协议和端口；IPv6 不加方括号 |
 | `GOTHROUGH_PORT` | 监听端口，范围 1～65535 |
+| `GOTHROUGH_OPEN_BROWSER` | 启动时打开内嵌网页，默认 `true`（Docker 默认 `false`） |
 | `GOTHROUGH_TLS_ENABLED` | TLS 开关，建议填写 `true` / `false` |
 | `GOTHROUGH_TLS_CERT_FILE` | PEM 证书链文件路径 |
 | `GOTHROUGH_TLS_KEY_FILE` | PEM 私钥文件路径 |

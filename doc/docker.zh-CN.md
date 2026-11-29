@@ -14,7 +14,7 @@ docker compose logs -f
 docker compose down
 ```
 
-启动后访问 `http://localhost:9815`。Compose 挂载项目的 `config/config.yaml` 为只读配置，并创建统一的数据卷。`docker compose down` 默认保留数据卷；`docker compose down -v` 会删除卷及其中上传文件和剪贴板历史。
+启动后访问 `http://localhost:9815`。Docker 镜像默认关闭自动打开浏览器。Compose 挂载项目的 `config/config.yaml` 为只读配置，并创建统一的数据卷。`docker compose down` 默认保留数据卷；`docker compose down -v` 会删除卷及其中上传文件和剪贴板历史。
 
 默认映射宿主机 9815 到容器 9815。仅修改宿主机端口可执行：
 

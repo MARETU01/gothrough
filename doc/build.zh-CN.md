@@ -26,7 +26,7 @@ make build
 ./release/gothrough
 ```
 
-构建按需安装依赖、生成前端资源，再以 `embedweb` 编译 Go。默认访问 `http://localhost:9815`。部署只需可执行文件、配置及证书，并保证数据目录可读写；详见[配置说明](configuration.zh-CN.md)，部署机器无需 Node.js。
+构建按需安装依赖、生成前端资源，再以 `embedweb` 编译 Go。在桌面环境运行时，程序默认打开 `http://localhost:9815`。部署只需可执行文件、配置及证书，并保证数据目录可读写。部署机器无需 Node.js。 [配置与浏览器启动设置](configuration.zh-CN.md#启动时打开浏览器)
 
 默认配置复制到输出目录的 `config/config.yaml`，已有文件不会被覆盖。配置、证书和运行数据均不嵌入程序。
 

@@ -31,7 +31,8 @@ RUN apk add --no-cache ca-certificates \
     && mkdir -p /app/config /data/uploads /data/temp_uploads /data/clipboard \
     && chown -R app:app /data
 WORKDIR /app
-ENV GOTHROUGH_DATA_DIR=/data
+ENV GOTHROUGH_DATA_DIR=/data \
+    GOTHROUGH_OPEN_BROWSER=false
 COPY --from=backend /out/gothrough /app/gothrough
 COPY config/config.yaml /app/config/config.yaml
 USER 10001:10001
