@@ -27,6 +27,12 @@ For public deployments, enable an [access password](#access-password) and provid
 
 Docker port mapping and volume setup are covered in [Docker deployment](docker.md).
 
+## Opening the Browser on Startup
+
+Builds with an embedded frontend open the web interface in the default browser on Windows, macOS, and Linux desktop sessions. The URL uses the actual listening port and the configured HTTP or HTTPS scheme. Wildcard listen addresses open `localhost`. Docker defaults to browser launch disabled. Linux sessions without a display skip browser launch.
+
+Set `server.open_browser: false` in the active YAML file to disable it, or set `GOTHROUGH_OPEN_BROWSER=false` to override the file. Pass `-open=false` to disable it for one run or `-open` to enable it. An explicit command-line flag takes precedence over the environment and YAML.
+
 ## Access Password
 
 Access protection is off by default. Set `GOTHROUGH_ACCESS_PASSWORD` or add:
@@ -88,6 +94,7 @@ Override the directory with `GOTHROUGH_DATA_DIR`, for example `GOTHROUGH_DATA_DI
 | `GOTHROUGH_DATA_DIR` | Data root; overrides `storage.data_dir` and must not be empty |
 | `GOTHROUGH_HOST` | Listening IP address or hostname, without a scheme or port; IPv6 addresses must not include brackets |
 | `GOTHROUGH_PORT` | Listening port, from 1 to 65535 |
+| `GOTHROUGH_OPEN_BROWSER` | Open the embedded web interface at startup. Defaults to `true` (`false` in Docker) |
 | `GOTHROUGH_TLS_ENABLED` | Enable or disable TLS; use `true` or `false` |
 | `GOTHROUGH_TLS_CERT_FILE` | Path to the PEM certificate chain file |
 | `GOTHROUGH_TLS_KEY_FILE` | Path to the PEM private key file |

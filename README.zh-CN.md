@@ -19,7 +19,7 @@ GoThrough 是一个可自托管的文件传输工具和共享剪贴板。把它�
 
 1. 从[最新版本](https://github.com/MARETU01/gothrough/releases/latest)下载适合你系统的压缩包。
 2. 解压并保留可执行文件旁的 `config/` 目录。在解压目录中，Windows PowerShell 运行 `.\gothrough.exe`，macOS 或 Linux 运行 `./gothrough`。网页界面已包含在可执行文件中。
-3. 在运行程序的电脑上打开 <http://localhost:9815>。
+3. 程序启动后会用默认浏览器打开网页。也可在运行程序的电脑上手动访问 <http://localhost:9815>。 [浏览器启动设置](doc/configuration.zh-CN.md#启动时打开浏览器)
 
 ### 用 Docker 启动
 

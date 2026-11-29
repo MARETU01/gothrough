@@ -40,12 +40,12 @@ func TestSettingsDefaultsAndDiscovery(t *testing.T) {
 	exeDir := filepath.Join(root, "bin")
 	cwd := filepath.Join(root, "work")
 	cfg, err := loadSettings("", exeDir, cwd, envMap(nil))
-	if err != nil || cfg.Server.Address() != "0.0.0.0:9815" || cfg.Server.TLS.Enabled {
+	if err != nil || cfg.Server.Address() != "0.0.0.0:9815" || cfg.Server.TLS.Enabled || !cfg.Server.OpenBrowser {
 		t.Fatalf("defaults: %v %v", cfg, err)
 	}
 	cwdPath := putConfig(t, cwd, "server:\n  port: 9001\n")
 	cfg, err = loadSettings("", exeDir, cwd, envMap(nil))
-	if err != nil || cfg.Source != cwdPath || cfg.Server.Port != 9001 {
+	if err != nil || cfg.Source != cwdPath || cfg.Server.Port != 9001 || !cfg.Server.OpenBrowser {
 		t.Fatalf("cwd config: %v %v", cfg, err)
 	}
 	exePath := putConfig(t, exeDir, "server:\n  port: 9002\n")
@@ -65,15 +65,16 @@ func TestSettingsDefaultsAndDiscovery(t *testing.T) {
 
 func TestEnvironmentOverridesFile(t *testing.T) {
 	root := t.TempDir()
-	path := putConfig(t, root, "server:\n  host: localhost\n  port: 8443\n  tls:\n    enabled: true\n    cert_file: missing.crt\n    key_file: missing.key\n")
+	path := putConfig(t, root, "server:\n  host: localhost\n  port: 8443\n  open_browser: false\n  tls:\n    enabled: true\n    cert_file: missing.crt\n    key_file: missing.key\n")
 	cfg, err := loadSettings(path, root, root, envMap(map[string]string{
 		"GOTHROUGH_HOST": "::1", "GOTHROUGH_PORT": "9090", "GOTHROUGH_TLS_ENABLED": "false",
 		"GOTHROUGH_TLS_CERT_FILE": "certs/env.crt", "GOTHROUGH_TLS_KEY_FILE": "certs/env.key",
+		"GOTHROUGH_OPEN_BROWSER": "true",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Server.Address() != "[::1]:9090" || cfg.Server.TLS.Enabled {
+	if cfg.Server.Address() != "[::1]:9090" || cfg.Server.TLS.Enabled || !cfg.Server.OpenBrowser {
 		t.Fatalf("environment not applied: %+v", cfg)
 	}
 	if cfg.Server.TLS.CertFile != filepath.Join(root, "config", "certs", "env.crt") {
@@ -85,6 +86,15 @@ func TestEnvironmentOverridesFile(t *testing.T) {
 	cfg, err = loadSettings("", root, root, envMap(map[string]string{"GOTHROUGH_PORT": "8181", "GOTHROUGH_TLS_ENABLED": "false"}))
 	if err != nil || cfg.Server.Port != 8181 {
 		t.Fatalf("env only: %+v %v", cfg, err)
+	}
+}
+
+func TestBrowserCanBeDisabledInYAML(t *testing.T) {
+	root := t.TempDir()
+	path := putConfig(t, root, "server:\n  open_browser: false\n")
+	cfg, err := loadSettings(path, root, root, envMap(nil))
+	if err != nil || cfg.Server.OpenBrowser {
+		t.Fatalf("browser disabled by YAML: %+v %v", cfg, err)
 	}
 }
 
@@ -125,7 +135,8 @@ func TestInvalidSettings(t *testing.T) {
 		"port negative": {"GOTHROUGH_PORT": "-1"}, "bool invalid": {"GOTHROUGH_TLS_ENABLED": "yes"},
 		"bool empty": {"GOTHROUGH_TLS_ENABLED": ""}, "host URL": {"GOTHROUGH_HOST": "http://localhost"},
 		"host with port": {"GOTHROUGH_HOST": "localhost:9815"}, "host whitespace": {"GOTHROUGH_HOST": "local host"},
-		"TLS missing files": {"GOTHROUGH_TLS_ENABLED": "true"},
+		"TLS missing files":    {"GOTHROUGH_TLS_ENABLED": "true"},
+		"open browser invalid": {"GOTHROUGH_OPEN_BROWSER": "yes"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()

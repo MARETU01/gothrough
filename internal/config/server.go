@@ -34,9 +34,10 @@ type StorageSettings struct {
 }
 
 type ServerSettings struct {
-	Host string      `yaml:"host"`
-	Port int         `yaml:"port"`
-	TLS  TLSSettings `yaml:"tls"`
+	Host        string      `yaml:"host"`
+	Port        int         `yaml:"port"`
+	OpenBrowser bool        `yaml:"open_browser"`
+	TLS         TLSSettings `yaml:"tls"`
 }
 
 type TLSSettings struct {
@@ -62,7 +63,7 @@ func Load(path string) (*Settings, error) {
 }
 
 func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) (*Settings, error) {
-	cfg := &Settings{Server: ServerSettings{Host: "0.0.0.0", Port: 9815}, Source: "内置默认值"}
+	cfg := &Settings{Server: ServerSettings{Host: "0.0.0.0", Port: 9815, OpenBrowser: true}, Source: "内置默认值"}
 	cfg.Storage.DataDir = exeDir
 	cfg.Logging = DefaultLoggingSettings()
 	cfg.Clipboard.Image = DefaultClipboardImageSettings()
@@ -164,6 +165,7 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 		name   string
 		target *bool
 	}{
+		{"GOTHROUGH_OPEN_BROWSER", &cfg.Server.OpenBrowser},
 		{"GOTHROUGH_ACCESS_LOG", &cfg.Logging.AccessLog}, {"GOTHROUGH_LOG_POLLING", &cfg.Logging.LogPolling},
 		{"GOTHROUGH_LOG_CHUNKS", &cfg.Logging.LogChunks}, {"GOTHROUGH_LOG_FILE_ENABLED", &cfg.Logging.File.Enabled},
 		{"GOTHROUGH_CLIPBOARD_IMAGE_ENABLED", &cfg.Clipboard.Image.Enabled},

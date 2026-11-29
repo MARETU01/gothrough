@@ -3,6 +3,7 @@
 server:
   host: 0.0.0.0
   port: 9815
+  open_browser: true # Open the local web interface when the frontend is embedded.
   tls:
     enabled: false
     # Relative paths are resolved from this config file's directory.
