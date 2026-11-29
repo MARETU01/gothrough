@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('confirms a real text save after a lost response without overwriting later changes', async ({ page }, testInfo) => {
+test('confirms a real text save after a lost response without overwriting later changes', { tag: '@desktop-only' }, async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('gothrough.language', 'en'));
   const name = `text-receipt-${testInfo.project.name}-${Date.now()}.txt`;
   const original = Buffer.from('\ufeffold\r\n');

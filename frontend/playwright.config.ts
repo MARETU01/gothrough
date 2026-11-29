@@ -8,8 +8,8 @@ export default defineConfig({
   use: { baseURL: 'http://127.0.0.1:5183', locale: 'zh-CN', trace: 'retain-on-failure' },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'mobile', use: { ...devices['Pixel 7'] } },
-    { name: 'webkit', use: { ...devices['iPhone 13'], defaultBrowserType: 'webkit' } },
+    { name: 'mobile', grepInvert: /@desktop-only\b/, use: { ...devices['Pixel 7'] } },
+    { name: 'webkit', grepInvert: /@desktop-only\b/, use: { ...devices['iPhone 13'], defaultBrowserType: 'webkit' } },
   ],
   webServer: [
     { command: 'node e2e/server.mjs', url: 'http://127.0.0.1:19815/api/auth/status', timeout: 120_000, reuseExistingServer: false },

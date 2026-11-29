@@ -405,14 +405,15 @@ it('cancels inline confirmation without deleting and only confirms one file at a
 
 it('shows load errors with a working retry and distinguishes empty search results', async () => {
   listSource.mockRejectedValueOnce(new Error('网络不可用'));
-  openPage();
-  expect((await screen.findByRole('alert')).textContent).toContain('网络不可用');
+  await openPollingPage();
+  expect(screen.getByRole('alert').textContent).toContain('网络不可用');
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '重新加载' })); });
-  await screen.findByText('文件 01.txt');
-  await act(async () => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } }); });
-  expect(await screen.findByText('没有找到匹配的文件。')).toBeTruthy();
+  expect(screen.getByText('文件 01.txt')).toBeTruthy();
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } });
+  await advancePoll(FILE_SEARCH_DELAY_MS);
+  expect(screen.getByText('没有找到匹配的文件。')).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '清除搜索' })); });
-  await screen.findByText('文件 01.txt');
+  expect(screen.getByText('文件 01.txt')).toBeTruthy();
 });
 
 it('keeps deletion confirmation after failure so the same action can be retried', async () => {

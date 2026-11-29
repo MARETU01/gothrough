@@ -32,9 +32,9 @@ async function openEditor() {
   const router = createMemoryRouter([{ element: <AccessGate><Outlet /></AccessGate>, children: [
     { path: '/files', element: <FilesPage /> }, { path: '/other', element: <h1>Other page</h1> },
   ] }], { initialEntries: ['/other', '/files'], initialIndex: 1 });
-  render(<EditorDraftProvider><RouterProvider router={router} /></EditorDraftProvider>);
-  fireEvent.click(await screen.findByRole('button', { name: '预览 edit.txt' }));
-  fireEvent.click(await screen.findByRole('button', { name: '编辑' }));
+  await act(async () => { render(<EditorDraftProvider><RouterProvider router={router} /></EditorDraftProvider>); });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '预览 edit.txt' })); });
+  fireEvent.click(screen.getByRole('button', { name: '编辑' }));
   fireEvent.change(screen.getByRole('textbox', { name: '文件内容' }), { target: { value: 'my draft' } });
   return router;
 }
@@ -46,10 +46,10 @@ it('blocks browser-style back navigation, keeps edits on cancel, and discards on
   fireEvent.click(screen.getByRole('button', { name: '继续编辑' }));
   expect((screen.getByRole('textbox') as HTMLTextAreaElement).value).toBe('my draft');
   await act(async () => { await router.navigate(-1); });
-  fireEvent.click(screen.getByRole('button', { name: '放弃修改' }));
-  await screen.findByText('Other page');
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '放弃修改' })); });
+  expect(screen.getByText('Other page')).toBeTruthy();
   await act(async () => { await router.navigate('/files'); });
-  await screen.findByText('edit.txt');
+  expect(screen.getByText('edit.txt')).toBeTruthy();
   expect(screen.queryByRole('dialog')).toBeNull();
 });
 
