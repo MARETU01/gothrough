@@ -1,8 +1,8 @@
 # Transfer and APIs
 
-English | [简体中文](transfer.zh-CN.md)
+English | [简体中文](TRANSFER.zh-CN.md)
 
-[Back to the project README](../README.md)
+[Documentation index](README.md) · [Project README](../README.md)
 
 ## Using the UI
 
@@ -17,7 +17,7 @@ English | [简体中文](transfer.zh-CN.md)
 
 ## Authentication
 
-All endpoints use `/api`. With password protection enabled, file, upload, disk, and clipboard endpoints require a session; browser mutations also pass same-origin checks. See [access configuration](configuration.md#access-password) for cookies, proxy settings, and login limits.
+All endpoints use `/api`. With password protection enabled, file, upload, disk, and clipboard endpoints require a session; browser mutations also pass same-origin checks. See [access configuration](CONFIGURATION.md#access-password) for cookies, proxy settings, and login limits.
 
 | Method | Path | Purpose |
 | --- | --- | --- |
@@ -56,7 +56,7 @@ Required response fields are `files` (`name`, `size`, `size_display`, `mtime`, `
 
 Fetch disk information separately through `GET /api/disk-info`: total, used, and free values/displays, `disk_pct`, `disk_pct_warning`, and upload totals.
 
-Listings use `Cache-Control: no-store` and query-specific ETags. Send `If-None-Match` for the same query; unchanged content returns an empty `304`. Reuse only accepted validators; manual refresh sends `refresh=1` to revalidate the scan cache and fetch full data. Unchanged scans back off from 2 seconds to at most 30 seconds; changed scans reset to 2 seconds. Uploads, edits, and deletions invalidate caches immediately. External changes appear on the next scan (up to 30 seconds plus polling/scan time); explicit refresh bypasses that wait. Disk changes do not affect ETags. See [cache architecture](architecture.md#queries-and-http-responses).
+Listings use `Cache-Control: no-store` and query-specific ETags. Send `If-None-Match` for the same query; unchanged content returns an empty `304`. Reuse only accepted validators; manual refresh sends `refresh=1` to revalidate the scan cache and fetch full data. Unchanged scans back off from 2 seconds to at most 30 seconds; changed scans reset to 2 seconds. Uploads, edits, and deletions invalidate caches immediately. External changes appear on the next scan (up to 30 seconds plus polling/scan time); explicit refresh bypasses that wait. Disk changes do not affect ETags. See [cache architecture](ARCHITECTURE.md#queries-and-http-responses).
 
 ### Bulk operations
 
@@ -138,7 +138,7 @@ Spreadsheet draft copying/exporting produces a JSON change list (`<basename>.dra
 
 Publication returns the created entry with `id`, `created_at`, and an explicit `type` (`text` or `image`). Text entries contain `text`; image entries contain `image` metadata. The latest 100 entries are retained; each text entry supports 65,536 UTF-8 bytes. Responses use `Cache-Control: no-store`; lists support ETag/`If-None-Match` and empty `304` responses.
 
-PNG thumbnails have a maximum edge of 320 pixels; copying/downloading uses originals. Thumbnail caches are released on deletion/eviction and rebuilt after restart. See [image configuration](configuration.md#image-clipboard) for limits, persistence, and recovery.
+PNG thumbnails have a maximum edge of 320 pixels; copying/downloading uses originals. Thumbnail caches are released on deletion/eviction and rebuilt after restart. See [image configuration](CONFIGURATION.md#image-clipboard) for limits, persistence, and recovery.
 
 When the browser lacks the clipboard-writing API, the history shows a manual copy action for text and open/download actions for images. If clipboard storage fails to initialize, all clipboard endpoints return `503 CLIPBOARD_UNAVAILABLE` with no caching. File endpoints remain available.
 
@@ -184,6 +184,6 @@ JSON mutations (login, upload initialization/completion/cancellation, text editi
 | Restarts | Sessions are in memory; startup clears temporary uploads, with no resume |
 | Downloads | Files/previews/clipboard images share 32 slots (429 when full); 30-second write-idle deadline, refreshed on progress, without a fixed total duration |
 
-Error responses provide stable `code` and public `error` fields. Use `X-Request-ID` to find the full cause in [server logs](logging.md#troubleshooting).
+Error responses provide stable `code` and public `error` fields. Use `X-Request-ID` to find the full cause in [server logs](LOGGING.md#troubleshooting).
 
 Deletion maps permission failures to `STORAGE_PERMISSION` (403), read-only storage to `STORAGE_READ_ONLY` (503), and space/quota exhaustion to `STORAGE_FULL` (507). Batch failures carry codes inside their per-item results while the valid batch request still returns 200. Unknown failures retain operation-specific fallback codes and never expose filesystem details.

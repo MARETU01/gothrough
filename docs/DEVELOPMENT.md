@@ -1,8 +1,8 @@
-# Build and Checks
+# Development
 
-English | [简体中文](build.zh-CN.md)
+English | [简体中文](DEVELOPMENT.zh-CN.md)
 
-[Back to the project README](../README.md)
+[Documentation index](README.md) · [Project README](../README.md)
 
 Run commands from the project root. On Windows, use Git Bash and replace `make` with `mingw32-make` if needed.
 
@@ -26,7 +26,7 @@ make build
 ./release/gothrough
 ```
 
-The build installs dependencies, generates frontend assets, and compiles Go with `embedweb`. When run on a desktop, the executable opens `http://localhost:9815` by default. Deploy the executable, configuration, and certificates with read/write access to the data directory. Deployment needs no Node.js. [Configuration and browser launch settings](configuration.md#opening-the-browser-on-startup)
+The build installs dependencies, generates frontend assets, and compiles Go with `embedweb`. When run on a desktop, the executable opens `http://localhost:9815` by default. Deploy the executable, configuration, and certificates with read/write access to the data directory. Deployment needs no Node.js. [Configuration and browser launch settings](CONFIGURATION.md#opening-the-browser-on-startup)
 
 The default configuration is copied to `config/config.yaml` under the output directory without overwriting an existing file. Configuration, certificates, and runtime data remain external.
 
@@ -83,7 +83,7 @@ The workflow in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs o
 | Verify Docker image | Ubuntu, PRs, tags, and manual runs only | amd64 container pages, chunked uploads, download integrity, and restart persistence |
 | Publish versioned Docker image | Ubuntu, version tags after checks pass | Publish amd64/arm64 images |
 
-Go uses the version in `go.mod`; Node.js uses 26.x, and dependencies follow the lockfile. On Windows without a C toolchain, run the other checks locally and inspect Linux race results in CI. Image credentials, tag rules, and release steps are documented in [Docker deployment](docker.md#automated-builds-and-publishing-on-github).
+Go uses the version in `go.mod`; Node.js uses 26.x, and dependencies follow the lockfile. On Windows without a C toolchain, run the other checks locally and inspect Linux race results in CI. Image credentials, tag rules, and release steps are documented in [Docker deployment](DOCKER.md#automated-builds-and-publishing-on-github).
 
 ### Targeted checks
 

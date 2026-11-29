@@ -4,7 +4,7 @@
 
 GoThrough is a file and text sharing tool with a Go + Gin backend and a React + TypeScript SPA. It supports chunked uploads, file management, folder ZIP downloads, previews and text editing, a shared clipboard, and optional password protection. Releases embed the SPA in a Go executable; Docker deployment is also supported.
 
-Use this file for repository development constraints. Read the relevant guide and existing implementation before changing a subsystem. Keep detailed explanations, configuration tables, and procedures in their owning documents. Keep this file concise and write each prose paragraph on one source line.
+Use this file for repository development constraints. Read the relevant guide and existing implementation before changing a subsystem. Keep detailed explanations, configuration tables, and procedures in their owning documents. Keep this file concise and write each prose paragraph on one source line. [Documentation index](docs/README.md)
 
 ## Sources of truth
 
@@ -14,24 +14,24 @@ Use this file for repository development constraints. Read the relevant guide an
 | Startup, service assembly, and shutdown | [cmd/main.go](cmd/main.go), [storage initialization](internal/app/storage.go) |
 | Configuration keys, defaults, and validation | [internal/config/](internal/config/), [configuration template](config/config.yaml) |
 | HTTP routes, requests, and responses | [route registration](internal/router/router.go), [handlers](internal/handler/), [wire models](internal/model/types.go) |
-| Upload, file, and clipboard behavior | [services](internal/service/), [transfer and API guide](doc/transfer.md) |
+| Upload, file, and clipboard behavior | [services](internal/service/), [transfer and API guide](docs/TRANSFER.md) |
 | Frontend structure and localization | [frontend guide](frontend/README.md), [routes](frontend/src/router.tsx), [localization implementation](frontend/src/i18n/) |
-| CI, packaging, and releases | [workflows](.github/workflows/), [build guide](doc/build.md), [Docker guide](doc/docker.md) |
+| CI, packaging, and releases | [workflows](.github/workflows/), [build guide](docs/DEVELOPMENT.md), [Docker guide](docs/DOCKER.md) |
 
 When documentation and code disagree, verify actual behavior and tests first. Do not change working code just to match a stale example. Never put real passwords, sessions, certificate private keys, or other credentials in code, output, or commits.
 
 ## Read and verify by task
 
-Commands run from the repository root unless stated otherwise. See the [build and verification guide](doc/build.md) for setup, complete checks, and release procedures.
+Commands run from the repository root unless stated otherwise. See the [build and verification guide](docs/DEVELOPMENT.md) for setup, complete checks, and release procedures.
 
 | Task | Read first | Relevant verification |
 | --- | --- | --- |
-| Backend and HTTP API | [Architecture](doc/architecture.md), [transfer and API guide](doc/transfer.md) | Go tests for affected packages, `go vet ./...`; verify frontend callers when interfaces change |
-| Configuration, startup, and paths | [Configuration](doc/configuration.md), `internal/config/`, `internal/app/` | Configuration, storage initialization, and startup tests; check defaults and path resolution |
-| Uploads, completion confirmation, cancellation, and cleanup | [Transfer and API guide](doc/transfer.md), upload services, and frontend transfer engine | Relevant service, handler, transfer engine, and queue tests; add race checks for concurrency changes |
+| Backend and HTTP API | [Architecture](docs/ARCHITECTURE.md), [transfer and API guide](docs/TRANSFER.md) | Go tests for affected packages, `go vet ./...`; verify frontend callers when interfaces change |
+| Configuration, startup, and paths | [Configuration](docs/CONFIGURATION.md), `internal/config/`, `internal/app/` | Configuration, storage initialization, and startup tests; check defaults and path resolution |
+| Uploads, completion confirmation, cancellation, and cleanup | [Transfer and API guide](docs/TRANSFER.md), upload services, and frontend transfer engine | Relevant service, handler, transfer engine, and queue tests; add race checks for concurrency changes |
 | Frontend features and styles | [Frontend guide](frontend/README.md), related pages and shared components | `npm --prefix frontend run lint`, relevant frontend tests, `npm --prefix frontend run build`; check different screen sizes for layout changes |
-| Logging | [Logging and troubleshooting](doc/logging.md), `internal/logging/` | Logging tests; check fields, redaction, and error responses |
-| Packaging, Docker, and releases | [Build guide](doc/build.md), [Docker guide](doc/docker.md) | Relevant build and workflow checks; verify container operation and data persistence for image changes |
+| Logging | [Logging and troubleshooting](docs/LOGGING.md), `internal/logging/` | Logging tests; check fields, redaction, and error responses |
+| Packaging, Docker, and releases | [Build guide](docs/DEVELOPMENT.md), [Docker guide](docs/DOCKER.md) | Relevant build and workflow checks; verify container operation and data persistence for image changes |
 | Documentation only | Referenced source files and corresponding English and Chinese documents | Verify links, commands, and facts; run `git diff --check` |
 
 Run checks appropriate to the change and avoid unrelated repetition. New tests should cover observable behavior and regression risks rather than mirror implementation. Report what ran, its results, and any unverified platforms. Simulated screen sizes and cross-compilation are not native-device tests.
@@ -81,6 +81,6 @@ Run checks appropriate to the change and avoid unrelated repetition. New tests s
 
 ## Documentation and scope
 
-When user-visible behavior, configuration, APIs, or deployment changes, update the owning documents and their English and Chinese versions in the same change. Keep detailed responsibilities in [Architecture](doc/architecture.md), configuration tables in the configuration guide, and release procedures in the build and Docker guides.
+When user-visible behavior, configuration, APIs, or deployment changes, update the owning documents and their English and Chinese versions in the same change. Keep detailed responsibilities in [Architecture](docs/ARCHITECTURE.md), configuration tables in the configuration guide, and release procedures in the build and Docker guides.
 
 Prefer existing architecture and dependencies. Unless required by the task, do not add a database, account system, desktop shell, native mobile client, or new service layer. Implement the current requirement without bundling hypothetical future features.

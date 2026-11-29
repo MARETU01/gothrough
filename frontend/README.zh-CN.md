@@ -2,20 +2,20 @@
 
 [English](README.md) | 简体中文
 
-[返回项目首页](../README.zh-CN.md)
+[文档索引](../docs/README.zh-CN.md) · [项目首页](../README.zh-CN.md)
 
 React + TypeScript + Vite 前端，包含上传、文件列表和共享剪贴板页面。
 
 ## 本地开发与检查
 
-环境要求见[构建说明](../doc/build.zh-CN.md#环境要求)。先在项目根目录运行 `go run ./cmd`，再在 `frontend` 目录执行：
+环境要求见[构建说明](../docs/DEVELOPMENT.zh-CN.md#环境要求)。先在项目根目录运行 `go run ./cmd`，再在 `frontend` 目录执行：
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Vite 默认将 `/api` 代理到 `http://127.0.0.1:9815`；修改目标地址见[开发代理配置](../doc/configuration.zh-CN.md#前端开发代理)。默认发布方式由 Go 嵌入前端，无需额外配置代理；前后端分开部署时，需配置 `/api` 反向代理和页面路由回退。
+Vite 默认将 `/api` 代理到 `http://127.0.0.1:9815`；修改目标地址见[开发代理配置](../docs/CONFIGURATION.zh-CN.md#前端开发代理)。默认发布方式由 Go 嵌入前端，无需额外配置代理；前后端分开部署时，需配置 `/api` 反向代理和页面路由回退。
 
 ```sh
 npm test
@@ -23,7 +23,7 @@ npm run build
 npm run lint
 ```
 
-测试使用 Vitest、jsdom 和 React Testing Library。完整项目检查及 CI 范围见[构建与检查](../doc/build.zh-CN.md#检查与持续集成)。
+测试使用 Vitest、jsdom 和 React Testing Library。完整项目检查及 CI 范围见[构建与检查](../docs/DEVELOPMENT.zh-CN.md#检查与持续集成)。
 
 ## 代码入口
 
@@ -45,9 +45,9 @@ npm run lint
 | `src/components/DraftRecovery.tsx` | 草稿复制与导出、手动复制回退及可取消的对比快照，保留编辑器原始版本 |
 | `src/components/FilePreview.tsx`、`MediaPreview.tsx` | 保留可恢复草稿的文本保存确认、可取消的媒体诊断及原地预览重试 |
 
-新增功能先修改 `src/config/features.ts`，再同步 `internal/router/web.go` 的 SPA 回退白名单；共用定义保存翻译 key。上传状态通过 `UploadTask` 的具名方法更新，任务与引擎不依赖 React 或翻译运行时；详细边界见[架构说明](../doc/architecture.zh-CN.md#前端状态)。
+新增功能先修改 `src/config/features.ts`，再同步 `internal/router/web.go` 的 SPA 回退白名单；共用定义保存翻译 key。上传状态通过 `UploadTask` 的具名方法更新，任务与引擎不依赖 React 或翻译运行时；详细边界见[架构说明](../docs/ARCHITECTURE.zh-CN.md#前端状态)。
 
-请求、响应和恢复规则统一见[传输与接口](../doc/transfer.zh-CN.md)；页面通过 `src/services/` 调用接口，测试使用服务端分页响应。
+请求、响应和恢复规则统一见[传输与接口](../docs/TRANSFER.zh-CN.md)；页面通过 `src/services/` 调用接口，测试使用服务端分页响应。
 
 文件列表在宽度不超过 1024px 时使用卡片，较宽屏幕使用表格。宽度不超过 600px 或横屏视口较矮时，磁盘统计默认收起，搜索区下方显示可展开的可用空间摘要。桌面操作列限制宽度，确认按钮组可换行。浏览器测试覆盖表格断点两侧、剪贴板窄屏布局、中英文和删除确认状态。
 

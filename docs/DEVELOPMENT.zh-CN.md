@@ -1,8 +1,8 @@
-# 构建与检查
+# 开发指南
 
-[English](build.md) | 简体中文
+[English](DEVELOPMENT.md) | 简体中文
 
-[返回项目首页](../README.zh-CN.md)
+[文档索引](README.zh-CN.md) · [项目首页](../README.zh-CN.md)
 
 以下命令在项目根目录执行，Windows 使用 Git Bash；若 Make 命令名为 `mingw32-make`，请替换示例中的 `make`。
 
@@ -26,7 +26,7 @@ make build
 ./release/gothrough
 ```
 
-构建按需安装依赖、生成前端资源，再以 `embedweb` 编译 Go。在桌面环境运行时，程序默认打开 `http://localhost:9815`。部署只需可执行文件、配置及证书，并保证数据目录可读写。部署机器无需 Node.js。 [配置与浏览器启动设置](configuration.zh-CN.md#启动时打开浏览器)
+构建按需安装依赖、生成前端资源，再以 `embedweb` 编译 Go。在桌面环境运行时，程序默认打开 `http://localhost:9815`。部署只需可执行文件、配置及证书，并保证数据目录可读写。部署机器无需 Node.js。 [配置与浏览器启动设置](CONFIGURATION.zh-CN.md#启动时打开浏览器)
 
 默认配置复制到输出目录的 `config/config.yaml`，已有文件不会被覆盖。配置、证书和运行数据均不嵌入程序。
 
@@ -83,7 +83,7 @@ make test-race
 | Verify Docker image | Ubuntu，仅 PR、标签和手动运行 | amd64 容器页面、分块上传、下载一致性及重启持久化 |
 | Publish versioned Docker image | Ubuntu，仅版本标签且检查通过 | 发布 amd64/arm64 镜像 |
 
-Go 版本从 `go.mod` 读取，Node.js 使用 26.x，依赖按 lockfile 安装。Windows 无 C 工具链时，可在本地完成其他检查并查看 CI 的 Linux race 结果。镜像凭据、标签规则和发布步骤集中在 [Docker 部署](docker.zh-CN.md#github-自动构建与发布)。
+Go 版本从 `go.mod` 读取，Node.js 使用 26.x，依赖按 lockfile 安装。Windows 无 C 工具链时，可在本地完成其他检查并查看 CI 的 Linux race 结果。镜像凭据、标签规则和发布步骤集中在 [Docker 部署](DOCKER.zh-CN.md#github-自动构建与发布)。
 
 ### 按需检查
 

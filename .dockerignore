@@ -8,7 +8,7 @@ temp_uploads
 clipboard
 logs
 .gothrough.lock
-doc
+docs
 # Documentation and Go tests are not inputs to the production build.
 **/README*.md
 **/*_test.go

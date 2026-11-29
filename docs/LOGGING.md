@@ -1,8 +1,8 @@
 # Logging
 
-English | [简体中文](logging.zh-CN.md)
+English | [简体中文](LOGGING.zh-CN.md)
 
-[Back to the project README](../README.md)
+[Documentation index](README.md) · [Project README](../README.md)
 
 The backend writes text logs to standard output by default, with optional JSON formatting and rotating files.
 
