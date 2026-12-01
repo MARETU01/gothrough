@@ -1,6 +1,6 @@
 import { createElement, StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Link, Route, Routes } from 'react-router-dom';
+import { MemoryRouter, Link, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { UploadQueueProvider } from './UploadQueueProvider';
 import { useSharedUploadQueue } from './UploadQueueContext';

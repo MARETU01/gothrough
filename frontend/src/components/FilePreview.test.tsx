@@ -3,7 +3,8 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { FilePreview } from './FilePreview';
 import { getFilePreview, getTextSaveStatus, saveTextOperation } from '@/services/files';
 import { AxiosError } from 'axios';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import type { ReactNode } from 'react';
 
 const renderPreview = (element: ReactNode) => render(<RouterProvider router={createMemoryRouter([{ path: '*', element }])} />);

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBlocker } from 'react-router-dom';
+import { useBlocker } from 'react-router';
 import { useEditorDraft } from '@/contexts/EditorDraftContext';
 import { createTextSaveAttempt, downloadFileUrl, getFilePreview, getTextSaveStatus, previewFileUrl, saveTextOperation, type FilePreviewInfo, type TextSaveAttempt, type TextSaveResult } from '@/services/files';
 import { isAxiosError } from 'axios';

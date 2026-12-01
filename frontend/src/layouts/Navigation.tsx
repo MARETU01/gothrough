@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { useEffect, useId, useRef, useState } from 'react';
-import { NavLink, useLocation } from 'react-router-dom';
+import { NavLink, useLocation } from 'react-router';
 import './Navigation.css';
 import { useSharedUploadQueue } from '@/contexts/UploadQueueContext';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';

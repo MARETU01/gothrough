@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { EditorDraftProvider } from '@/contexts/EditorDraftProvider';
 import { getSpreadsheetPreview, getSpreadsheetSaveStatus, saveSpreadsheetOperation, type SpreadsheetSaveResult, type SpreadsheetPreview as Workbook } from '@/services/files';
 import SpreadsheetPreview from './SpreadsheetPreview';

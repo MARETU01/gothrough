@@ -44,7 +44,7 @@ export default defineConfig(({ mode }) => {
               },
               {
                 name: 'vendor-router',
-                test: /[\\/]node_modules[\\/](react-router|react-router-dom)[\\/]/,
+                test: /[\\/]node_modules[\\/]react-router[\\/]/,
                 priority: 20,
               },
               {

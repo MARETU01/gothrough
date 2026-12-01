@@ -1,4 +1,4 @@
-import { Routes, Route, Link } from 'react-router-dom';
+import { Routes, Route, Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { RootLayout } from './layouts/RootLayout';
 import HomePage from './pages/Home/HomePage';

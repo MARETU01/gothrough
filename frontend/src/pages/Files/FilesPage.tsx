@@ -1,7 +1,7 @@
 import { message, translateMessage, type Message } from '@/i18n/messages';
 import { useTranslation } from 'react-i18next';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router';
 import { deleteSelection, downloadFileUrl, downloadSelectionUrl, getDiskInfo, listFiles, type DiskInfo, type FileListData, type FileBrowserEntry, type DeleteSelectionResult } from '@/services/files';
 import { apiErrorDescriptor } from '@/services/errors';
 import { NOT_MODIFIED, useRemoteData, type RemoteLoadContext } from '@/hooks/useRemoteData';
