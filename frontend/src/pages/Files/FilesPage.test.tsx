@@ -1,6 +1,7 @@
 import { createElement } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { createMemoryRouter, RouterProvider } from 'react-router-dom';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import FilesPage from './FilesPage';
 import { deleteSelection, getDiskInfo, getFilePreview, listFiles, type FileBrowserQuery, type FileListData, type UploadedFile, type DiskInfo } from '@/services/files';

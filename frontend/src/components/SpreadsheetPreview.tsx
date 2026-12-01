@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBlocker } from 'react-router-dom';
+import { useBlocker } from 'react-router';
 import { useEditorDraft } from '@/contexts/EditorDraftContext';
 import { createSpreadsheetSaveAttempt, downloadFileUrl, getSpreadsheetPreview, getSpreadsheetSaveStatus, saveSpreadsheetOperation, type SpreadsheetChange, type SpreadsheetSaveAttempt, type SpreadsheetSaveResult, type SpreadsheetPreview as Workbook } from '@/services/files';
 import { isAxiosError } from 'axios';

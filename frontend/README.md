@@ -15,6 +15,8 @@ npm ci
 npm run dev
 ```
 
+Direct dependencies are saved as exact versions. When updating dependencies, update both `package.json` and `package-lock.json`.
+
 Vite proxies `/api` to `http://127.0.0.1:9815` by default; see the [development proxy configuration](../docs/CONFIGURATION.md#frontend-development-proxy) to change it. The default release embeds the frontend in Go and needs no additional proxy. Separate frontend deployments require an `/api` reverse proxy and page route fallback.
 
 ```sh

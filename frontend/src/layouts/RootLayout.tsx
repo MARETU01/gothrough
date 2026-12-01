@@ -1,6 +1,6 @@
 import { Component, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router';
 import { Navigation } from './Navigation';
 import { StatusMessage } from '@/components/StatusMessage';
 import { Button } from '@/components/ui/button';

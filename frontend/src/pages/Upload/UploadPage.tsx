@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useRef, type FC } from "react";
 import { usePageTitle } from "@/hooks/usePageTitle";
 import { useSharedUploadQueue } from "@/contexts/UploadQueueContext";
-import { Link } from "react-router-dom";
+import { Link } from "react-router";
 import { UploadFileRow } from "./UploadFileRow";
 import { formatElapsed, formatSpeed } from "@/utils/format";
 import { getFileKey } from "@/utils/upload";

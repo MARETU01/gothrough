@@ -1,6 +1,6 @@
 import { useTranslation } from 'react-i18next';
 import { usePageTitle } from '@/hooks/usePageTitle';
-import { Link } from 'react-router-dom';
+import { Link } from 'react-router';
 import { ArrowRight, MonitorSmartphone } from 'lucide-react';
 import './HomePage.css';
 import { features } from '@/config/features';

@@ -1,4 +1,5 @@
-import { createBrowserRouter, RouterProvider } from 'react-router-dom';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { AppRoutes } from './router';
 import { UploadQueueProvider } from '@/contexts/UploadQueueProvider';
 import { AccessGate } from '@/components/AccessGate';
