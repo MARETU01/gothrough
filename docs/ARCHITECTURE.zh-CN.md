@@ -26,7 +26,9 @@
 
 ## 启动与存储
 
-启动顺序为 `config.Load → app.PrepareStorage → 服务 → 处理器 → 路由`。校验配置和证书后，先占用监听端口，再准备存储。`PrepareStorage` 取得数据根目录的操作系统独占锁后，才检查存储并清理临时上传，锁在服务关停后释放。剪贴板独立初始化，失败时仅剪贴板接口返回 `503 CLIPBOARD_UNAVAILABLE`。
+启动顺序为 `config.Load → app.PrepareStorage → 服务 → 处理器 → 路由`。校验配置和证书后，先绑定 TCP 端口及已启用的 HTTP/3 UDP 端口，再准备存储。`PrepareStorage` 取得数据根目录的操作系统独占锁后，才检查存储并清理临时上传，锁在服务关停后释放。剪贴板独立初始化，失败时仅剪贴板接口返回 `503 CLIPBOARD_UNAVAILABLE`。
+
+HTTPS 和 HTTP/3 共用已加载的证书与同一个路由实例，因此共用会话状态和请求限制。TCP 服务公布可用的 UDP 入口。关停时两套监听同时进入优雅关闭，共享 30 秒期限，随后释放服务和存储资源。 [HTTP/3 配置](CONFIGURATION.zh-CN.md#http3)
 
 HTTP 服务启动后，内嵌版可调用系统打开网页。浏览器启动器独立于 HTTP 请求运行。启动器执行失败时记录 `server.browser_open_failed` 警告，HTTP 服务仍可访问。 [浏览器启动设置](CONFIGURATION.zh-CN.md#启动时打开浏览器)
 

@@ -40,7 +40,7 @@ func TestSettingsDefaultsAndDiscovery(t *testing.T) {
 	exeDir := filepath.Join(root, "bin")
 	cwd := filepath.Join(root, "work")
 	cfg, err := loadSettings("", exeDir, cwd, envMap(nil))
-	if err != nil || cfg.Server.Address() != "0.0.0.0:9815" || cfg.Server.TLS.Enabled || !cfg.Server.OpenBrowser {
+	if err != nil || cfg.Server.Address() != "0.0.0.0:9815" || cfg.Server.TLS.Enabled || !cfg.Server.OpenBrowser || cfg.Server.HTTP3 != (HTTP3Settings{}) {
 		t.Fatalf("defaults: %v %v", cfg, err)
 	}
 	cwdPath := putConfig(t, cwd, "server:\n  port: 9001\n")
@@ -137,6 +137,11 @@ func TestInvalidSettings(t *testing.T) {
 		"host with port": {"GOTHROUGH_HOST": "localhost:9815"}, "host whitespace": {"GOTHROUGH_HOST": "local host"},
 		"TLS missing files":    {"GOTHROUGH_TLS_ENABLED": "true"},
 		"open browser invalid": {"GOTHROUGH_OPEN_BROWSER": "yes"},
+		"HTTP/3 requires TLS":  {"GOTHROUGH_HTTP3_ENABLED": "true"},
+		"HTTP/3 invalid bool":  {"GOTHROUGH_HTTP3_ENABLED": "yes"},
+		"HTTP/3 invalid port":  {"GOTHROUGH_HTTP3_ADVERTISED_PORT": "udp"},
+		"HTTP/3 negative port": {"GOTHROUGH_HTTP3_ADVERTISED_PORT": "-1"},
+		"HTTP/3 large port":    {"GOTHROUGH_HTTP3_ADVERTISED_PORT": "65536"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			root := t.TempDir()
@@ -188,10 +193,16 @@ func TestTLSCertificates(t *testing.T) {
 	if err := os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyData}), 0600); err != nil {
 		t.Fatal(err)
 	}
+	path := putConfig(t, root, "server:\n  http3:\n    enabled: true\n    advertised_port: 443\n")
 	values := map[string]string{"GOTHROUGH_TLS_ENABLED": "true", "GOTHROUGH_TLS_CERT_FILE": certPath, "GOTHROUGH_TLS_KEY_FILE": keyPath, "GOTHROUGH_PORT": "8443"}
-	cfg, err := loadSettings("", root, root, envMap(values))
-	if err != nil || !cfg.Server.TLS.Enabled || cfg.Server.Port != 8443 {
+	cfg, err := loadSettings(path, root, root, envMap(values))
+	if err != nil || !cfg.Server.TLS.Enabled || cfg.Server.Port != 8443 || !cfg.Server.HTTP3.Enabled || cfg.Server.HTTP3.AdvertisedPort != 443 {
 		t.Fatalf("valid TLS: %v %v", cfg, err)
+	}
+	values["GOTHROUGH_HTTP3_ENABLED"], values["GOTHROUGH_HTTP3_ADVERTISED_PORT"] = "false", "0"
+	overridden, err := loadSettings(path, root, root, envMap(values))
+	if err != nil || overridden.Server.HTTP3 != (HTTP3Settings{}) {
+		t.Fatalf("HTTP/3 environment override: %v %v", overridden, err)
 	}
 	pair, err := tls.LoadX509KeyPair(cfg.Server.TLS.CertFile, cfg.Server.TLS.KeyFile)
 	if err != nil {

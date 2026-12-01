@@ -34,16 +34,33 @@ type StorageSettings struct {
 }
 
 type ServerSettings struct {
-	Host        string      `yaml:"host"`
-	Port        int         `yaml:"port"`
-	OpenBrowser bool        `yaml:"open_browser"`
-	TLS         TLSSettings `yaml:"tls"`
+	Host        string        `yaml:"host"`
+	Port        int           `yaml:"port"`
+	OpenBrowser bool          `yaml:"open_browser"`
+	TLS         TLSSettings   `yaml:"tls"`
+	HTTP3       HTTP3Settings `yaml:"http3"`
 }
 
 type TLSSettings struct {
 	Enabled  bool   `yaml:"enabled"`
 	CertFile string `yaml:"cert_file"`
 	KeyFile  string `yaml:"key_file"`
+}
+
+type HTTP3Settings struct {
+	Enabled        bool `yaml:"enabled"`
+	AdvertisedPort int  `yaml:"advertised_port"`
+}
+
+func (s TLSSettings) LoadCertificate() (tls.Certificate, error) {
+	if strings.TrimSpace(s.CertFile) == "" || strings.TrimSpace(s.KeyFile) == "" {
+		return tls.Certificate{}, fmt.Errorf("启用 TLS 时必须配置证书和私钥路径")
+	}
+	pair, err := tls.LoadX509KeyPair(s.CertFile, s.KeyFile)
+	if err != nil {
+		return tls.Certificate{}, fmt.Errorf("加载 TLS 证书和私钥失败: %w", err)
+	}
+	return pair, nil
 }
 
 func (s ServerSettings) Address() string { return net.JoinHostPort(s.Host, strconv.Itoa(s.Port)) }
@@ -166,6 +183,7 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 		target *bool
 	}{
 		{"GOTHROUGH_OPEN_BROWSER", &cfg.Server.OpenBrowser},
+		{"GOTHROUGH_HTTP3_ENABLED", &cfg.Server.HTTP3.Enabled},
 		{"GOTHROUGH_ACCESS_LOG", &cfg.Logging.AccessLog}, {"GOTHROUGH_LOG_POLLING", &cfg.Logging.LogPolling},
 		{"GOTHROUGH_LOG_CHUNKS", &cfg.Logging.LogChunks}, {"GOTHROUGH_LOG_FILE_ENABLED", &cfg.Logging.File.Enabled},
 		{"GOTHROUGH_CLIPBOARD_IMAGE_ENABLED", &cfg.Clipboard.Image.Enabled},
@@ -182,6 +200,7 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 		name   string
 		target *int
 	}{
+		{"GOTHROUGH_HTTP3_ADVERTISED_PORT", &cfg.Server.HTTP3.AdvertisedPort},
 		{"GOTHROUGH_LOG_FILE_MAX_SIZE_MB", &cfg.Logging.File.MaxSizeMB},
 		{"GOTHROUGH_LOG_FILE_MAX_BACKUPS", &cfg.Logging.File.MaxBackups},
 		{"GOTHROUGH_CLIPBOARD_IMAGE_MAX_SIZE_MB", &cfg.Clipboard.Image.MaxSizeMB},
@@ -216,6 +235,12 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 	if cfg.Server.Port < 1 || cfg.Server.Port > 65535 {
 		return nil, fmt.Errorf("server.port 必须在 1 到 65535 之间")
 	}
+	if cfg.Server.HTTP3.AdvertisedPort < 0 || cfg.Server.HTTP3.AdvertisedPort > 65535 {
+		return nil, fmt.Errorf("server.http3.advertised_port 必须在 0 到 65535 之间")
+	}
+	if cfg.Server.HTTP3.Enabled && !cfg.Server.TLS.Enabled {
+		return nil, fmt.Errorf("启用 HTTP/3 时必须同时启用 server.tls.enabled")
+	}
 	host := cfg.Server.Host
 	if strings.ContainsAny(host, " /\\\t\r\n[]") || (strings.Contains(host, ":") && net.ParseIP(host) == nil) {
 		return nil, fmt.Errorf("server.host 应仅包含主机名或 IP，不含协议、端口或方括号")
@@ -226,11 +251,8 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 		}
 	}
 	if cfg.Server.TLS.Enabled {
-		if strings.TrimSpace(cfg.Server.TLS.CertFile) == "" || strings.TrimSpace(cfg.Server.TLS.KeyFile) == "" {
-			return nil, fmt.Errorf("启用 TLS 时必须配置证书和私钥路径")
-		}
-		if _, err := tls.LoadX509KeyPair(cfg.Server.TLS.CertFile, cfg.Server.TLS.KeyFile); err != nil {
-			return nil, fmt.Errorf("加载 TLS 证书和私钥失败: %w", err)
+		if _, err := cfg.Server.TLS.LoadCertificate(); err != nil {
+			return nil, err
 		}
 	}
 	return cfg, nil

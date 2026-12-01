@@ -26,7 +26,9 @@ English | [简体中文](ARCHITECTURE.zh-CN.md)
 
 ## Startup and Storage
 
-Startup follows `config.Load → app.PrepareStorage → services → handlers → router`. After validating configuration and certificates, reserve the listen port before preparing storage. `PrepareStorage` acquires the data root's exclusive OS lock before checking storage and cleaning temporary uploads. The application holds the lock through shutdown. Clipboard initialization is independent of file storage. If it fails, only clipboard routes return `503 CLIPBOARD_UNAVAILABLE`.
+Startup follows `config.Load → app.PrepareStorage → services → handlers → router`. After validating configuration and certificates, bind TCP and any enabled HTTP/3 UDP port before preparing storage. `PrepareStorage` acquires the data root's exclusive OS lock before checking storage and cleaning temporary uploads. The application holds the lock through shutdown. Clipboard initialization is independent of file storage. If it fails, only clipboard routes return `503 CLIPBOARD_UNAVAILABLE`.
+
+HTTPS and HTTP/3 share a loaded certificate and one router instance, including session state and request limits. The TCP server advertises the active UDP endpoint. Both servers begin graceful shutdown together and share the same 30-second deadline before service and storage cleanup. [HTTP/3 configuration](CONFIGURATION.md#http3)
 
 After HTTP startup, embedded builds can ask the operating system to open the web interface. The launcher runs independently of HTTP requests. A launcher startup failure generates a `server.browser_open_failed` warning, and the HTTP service remains available. [Browser launch settings](CONFIGURATION.md#opening-the-browser-on-startup)
 
