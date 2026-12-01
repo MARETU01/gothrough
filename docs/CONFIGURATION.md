@@ -70,7 +70,7 @@ storage:
   data_dir: ".."
 ```
 
-Relative certificate paths are resolved from the directory containing the configuration file. In this example, they refer to `config/certs/server.crt` and `config/certs/server.key`. Certificates and private keys are not embedded in the executable, and `config/certs/` is excluded from Git. Enabling TLS does not automatically change the port to 443; set `server.port` to the desired port, such as 8443. The server starts a single HTTP or HTTPS listener.
+Relative certificate paths are resolved from the directory containing the configuration file. In this example, they refer to `config/certs/server.crt` and `config/certs/server.key`. Certificates and private keys are not embedded in the executable, and `config/certs/` is excluded from Git. Set `server.port` to the desired port, such as 8443. The TCP listener uses that port for HTTP or HTTPS, and optional [HTTP/3](#http3) listens on the same UDP port.
 
 Configuration files are selected in this order: the path passed to `-config` → `GOTHROUGH_CONFIG` → `config/config.yaml` beside the executable → `config/config.yaml` under the working directory. If no default configuration file exists, the server uses its built-in HTTP default of `0.0.0.0:9815`. It can also start using environment variables alone. A missing or malformed explicitly selected file causes startup to fail. Unknown YAML fields are rejected so that typos are not silently ignored.
 
@@ -98,6 +98,8 @@ Override the directory with `GOTHROUGH_DATA_DIR`, for example `GOTHROUGH_DATA_DI
 | `GOTHROUGH_TLS_ENABLED` | Enable or disable TLS; use `true` or `false` |
 | `GOTHROUGH_TLS_CERT_FILE` | Path to the PEM certificate chain file |
 | `GOTHROUGH_TLS_KEY_FILE` | Path to the PEM private key file |
+| `GOTHROUGH_HTTP3_ENABLED` | Enable HTTP/3. Defaults to `false` and requires TLS when enabled |
+| `GOTHROUGH_HTTP3_ADVERTISED_PORT` | Public UDP port advertised to browsers. Defaults to `0`, which uses the listening port. A custom port must be 1–65535 |
 
 Relative certificate paths follow the same rules whether supplied through YAML or environment variables. When no configuration file is loaded, they are resolved from the working directory. These variables refer to the process environment; the backend does not automatically load `.env` files.
 
@@ -118,7 +120,13 @@ GOTHROUGH_TLS_CERT_FILE="C:/certs/server.crt" \
 GOTHROUGH_TLS_KEY_FILE="C:/certs/server.key" ./release/gothrough.exe
 ```
 
-Before startup, the server validates the port and listening address and, when TLS is enabled, checks that the certificate and private key can be loaded. Failed validation does not initialize or clean up the upload directory. Restart the process after changing configuration or environment variables; hot reload is not supported.
+Before preparing storage, the server validates the port, listening address, and any enabled TLS certificate and private key, then binds the required ports. Configuration and port binding failures leave the upload directory untouched. Restart the process after changing configuration or environment variables. Hot reload is unavailable.
+
+## HTTP/3
+
+Enable `server.tls.enabled` and configure the certificate and private key, then set `server.http3.enabled: true` or `GOTHROUGH_HTTP3_ENABLED=true`. TCP HTTPS and UDP HTTP/3 share the certificate and `server.port`. Use an HTTPS address covered by the certificate and allow both TCP and UDP through the firewall and any router or cloud mappings. If the desktop launcher opens `localhost` and the certificate covers a domain name, set `server.open_browser: false` and open the matching address.
+
+GoThrough advertises HTTP/3 over TCP HTTPS with `Alt-Svc`. If UDP is unavailable, browsers can continue using HTTPS over TCP. When the public UDP port differs from the listening port, set `server.http3.advertised_port` to the public UDP port. This changes the advertised port only. Confirm that a transfer uses HTTP/3 by looking for `h3` in the browser's Network panel protocol column. [Docker port mappings](DOCKER.md#http3)
 
 ## Image Clipboard
 

@@ -2,14 +2,17 @@ package main
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"flag"
+	"fmt"
 	"io"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
 	"os/signal"
+	"sync"
 	"syscall"
 	"time"
 
@@ -19,6 +22,7 @@ import (
 	"github.com/MARETU01/gothrough/internal/logging"
 	"github.com/MARETU01/gothrough/internal/router"
 	"github.com/MARETU01/gothrough/internal/service"
+	"github.com/quic-go/quic-go/http3"
 )
 
 func main() {
@@ -63,11 +67,31 @@ func run() (runErr error) {
 
 func serve(ctx context.Context, settings *config.Settings) error {
 	address := settings.Server.Address()
+	server := &http.Server{Addr: address,
+		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: 90 * time.Second,
+		ErrorLog: slog.NewLogLogger(slog.Default().With("event", "server.http_error").Handler(), slog.LevelError)}
+	protocol := "http"
+	if settings.Server.TLS.Enabled {
+		certificate, err := settings.Server.TLS.LoadCertificate()
+		if err != nil {
+			return err
+		}
+		server.TLSConfig = &tls.Config{Certificates: []tls.Certificate{certificate}}
+		protocol = "https"
+	}
 	listener, err := net.Listen("tcp", address)
 	if err != nil {
 		return err
 	}
 	defer listener.Close()
+	var udp net.PacketConn
+	if settings.Server.HTTP3.Enabled {
+		udp, err = net.ListenPacket("udp", listener.Addr().String())
+		if err != nil {
+			return fmt.Errorf("监听 HTTP/3 UDP %s 失败: %w", listener.Addr(), err)
+		}
+		defer udp.Close()
+	}
 
 	paths, err := app.PrepareStorage(settings.Storage.DataDir)
 	if err != nil {
@@ -98,20 +122,24 @@ func serve(ctx context.Context, settings *config.Settings) error {
 	defer func() { stopCleanup(); <-cleanupDone }()
 	uploadHandler := handler.NewUploadHandler(files)
 	clipboardHandler := handler.NewClipboardHandler(clipboardService)
-	r := router.SetupRouter(uploadHandler, handler.NewFileHandler(files), clipboardHandler, settings.Logging, settings.Auth)
+	server.Handler = router.SetupRouter(uploadHandler, handler.NewFileHandler(files), clipboardHandler, settings.Logging, settings.Auth)
 
-	server := &http.Server{Addr: address, Handler: r,
-		ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 10 * time.Minute, IdleTimeout: 90 * time.Second,
-		ErrorLog: slog.NewLogLogger(slog.Default().With("event", "server.http_error").Handler(), slog.LevelError)}
-	protocol := "http"
-	if settings.Server.TLS.Enabled {
-		protocol = "https"
+	errorsCh := make(chan error, 2)
+	remaining := 1
+	fields := []any{"event", "server.started", "protocol", protocol, "address", listener.Addr().String()}
+	var h3 *http3.Server
+	if udp != nil {
+		h3 = configureHTTP3(server, settings.Server.HTTP3.AdvertisedPort)
+		remaining++
+		go func() {
+			errorsCh <- fmt.Errorf("HTTP/3 UDP: %w", h3.Serve(udp))
+		}()
+		fields = append(fields, "http3_address", udp.LocalAddr().String())
 	}
-	slog.Info("服务已开始监听", "event", "server.started", "protocol", protocol, "address", listener.Addr().String())
-	errorsCh := make(chan error, 1)
+	slog.Info("服务已开始监听", fields...)
 	go func() {
-		if settings.Server.TLS.Enabled {
-			errorsCh <- server.ServeTLS(listener, settings.Server.TLS.CertFile, settings.Server.TLS.KeyFile)
+		if server.TLSConfig != nil {
+			errorsCh <- server.ServeTLS(listener, "", "")
 		} else {
 			errorsCh <- server.Serve(listener)
 		}
@@ -119,22 +147,43 @@ func serve(ctx context.Context, settings *config.Settings) error {
 	if settings.Server.OpenBrowser && ctx.Err() == nil {
 		openBrowser(ctx, protocol, settings.Server.Host, listener.Addr().(*net.TCPAddr).Port)
 	}
+	var serveErr error
 	select {
 	case err := <-errorsCh:
+		remaining--
 		if !errors.Is(err, http.ErrServerClosed) {
-			return err
+			serveErr = err
 		}
 	case <-ctx.Done():
-		slog.Info("服务开始关闭", "event", "server.stopping", "grace_period_seconds", 30)
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
-		defer cancel()
-		if err := server.Shutdown(shutdownCtx); err != nil {
-			slog.Warn("优雅关闭未完成，正在强制关闭连接", "event", "server.shutdown_timeout", "error", err)
-			if closeErr := server.Close(); closeErr != nil {
-				slog.Error("关闭 HTTP 连接失败", "event", "server.close_failed", "error", closeErr)
-			}
+	}
+	slog.Info("服务开始关闭", "event", "server.stopping", "grace_period_seconds", 30)
+	shutdownCtx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	var shutdown sync.WaitGroup
+	if h3 != nil {
+		shutdown.Go(func() { shutdownServer(shutdownCtx, "h3", h3) })
+	}
+	shutdownServer(shutdownCtx, protocol, server)
+	shutdown.Wait()
+	for range remaining {
+		if err := <-errorsCh; !errors.Is(err, http.ErrServerClosed) {
+			serveErr = errors.Join(serveErr, err)
 		}
 	}
 	slog.Info("HTTP 服务已停止", "event", "server.stopped")
-	return nil
+	return serveErr
+}
+
+type gracefulServer interface {
+	Shutdown(context.Context) error
+	Close() error
+}
+
+func shutdownServer(ctx context.Context, protocol string, server gracefulServer) {
+	if err := server.Shutdown(ctx); err != nil {
+		slog.Warn("优雅关闭未完成，正在强制关闭连接", "event", "server.shutdown_timeout", "protocol", protocol, "error", err)
+		if closeErr := server.Close(); closeErr != nil {
+			slog.Error("关闭 HTTP 连接失败", "event", "server.close_failed", "protocol", protocol, "error", closeErr)
+		}
+	}
 }

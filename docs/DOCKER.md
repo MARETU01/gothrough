@@ -96,6 +96,20 @@ The mounted certificate and private key must be readable by container UID 10001.
 
 On Windows, Git Bash may automatically convert `/app` and `/data` paths in commands. If paths are rewritten, first set `export MSYS_NO_PATHCONV=1` and use `pwd -W` or an actual Windows path such as `C:/...` for bind mount sources. Compose commands do not require these container paths to be passed manually, so Compose is preferred on Windows.
 
+### HTTP/3
+
+Start with the HTTPS example above. Replace `-p 8443:8443` with `-p 8443:8443/tcp -p 8443:8443/udp` and add `-e GOTHROUGH_HTTP3_ENABLED=true`.
+
+With Compose, enable TLS and `server.http3.enabled` in the mounted configuration. Mount the certificate and key read-only at the configured paths. For the default container port 9815, publish both protocols in the service's `ports` list.
+
+```yaml
+ports:
+  - "${GOTHROUGH_HTTP_PORT:-9815}:9815/tcp"
+  - "${GOTHROUGH_HTTP_PORT:-9815}:9815/udp"
+```
+
+If the public UDP port differs from the container port, set `server.http3.advertised_port` in YAML or pass `GOTHROUGH_HTTP3_ADVERTISED_PORT` in the container environment. For example, with `GOTHROUGH_HTTP_PORT=9443` and the mappings above, advertise 9443. [HTTP/3 configuration](CONFIGURATION.md#http3)
+
 ## Build the Image
 
 Build with BuildKit. The host needs neither Go nor Node.js, and no prior `make` invocation is required:

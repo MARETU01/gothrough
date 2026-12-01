@@ -96,6 +96,20 @@ docker run -d --name gothrough \
 
 Windows Git Bash 可能自动转换命令中的 `/app`、`/data` 路径。如果路径被改写，可先设置 `export MSYS_NO_PATHCONV=1`，并为 bind mount 的 `source` 使用 `pwd -W` 或 `C:/...` 格式的真实 Windows 路径。Compose 命令不需要手工传递这些容器路径，Windows 优先使用 Compose。
 
+### HTTP/3
+
+基于上方的 HTTPS 示例，把 `-p 8443:8443` 改成 `-p 8443:8443/tcp -p 8443:8443/udp`，并加入 `-e GOTHROUGH_HTTP3_ENABLED=true`。
+
+使用 Compose 时，在挂载的配置文件中开启 TLS 和 `server.http3.enabled`，并将证书、私钥只读挂载到配置路径。容器端口为默认的 9815 时，在服务的 `ports` 中映射两种协议。
+
+```yaml
+ports:
+  - "${GOTHROUGH_HTTP_PORT:-9815}:9815/tcp"
+  - "${GOTHROUGH_HTTP_PORT:-9815}:9815/udp"
+```
+
+公网 UDP 端口与容器端口不同时，在 YAML 中设置 `server.http3.advertised_port`，或向容器传入 `GOTHROUGH_HTTP3_ADVERTISED_PORT`。比如以上映射使用 `GOTHROUGH_HTTP_PORT=9443`，则公布 9443。 [HTTP/3 配置](CONFIGURATION.zh-CN.md#http3)
+
 ## 构建镜像
 
 使用 BuildKit 构建，无需在宿主机安装 Go、Node.js 或先执行 `make`：

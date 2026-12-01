@@ -70,7 +70,7 @@ storage:
   data_dir: ".."
 ```
 
-相对证书路径以配置文件所在目录为基准，示例对应 `config/certs/server.crt` 与 `config/certs/server.key`。证书、私钥不嵌入程序，`config/certs/` 不纳入 Git。启用 TLS 后端口不会自动改为 443；需将 `server.port` 设置为期望端口（例如 8443）。服务只启动一个 HTTP 或 HTTPS 监听器。
+相对证书路径以配置文件所在目录为基准，示例对应 `config/certs/server.crt` 与 `config/certs/server.key`。证书、私钥不嵌入程序，`config/certs/` 不纳入 Git。将 `server.port` 设置为所需端口，例如 8443。HTTP 或 HTTPS 使用该 TCP 端口，可选的 [HTTP/3](#http3) 使用同号 UDP 端口。
 
 配置文件选择顺序：`-config 指定路径` → `GOTHROUGH_CONFIG` → 可执行文件旁的 `config/config.yaml` → 工作目录下的 `config/config.yaml`。没有默认配置文件时使用内置 HTTP `0.0.0.0:9815`，也支持纯环境变量启动；显式指定的文件缺失或格式错误则启动失败。未知 YAML 字段会报错，避免拼写错误被忽略。
 
@@ -98,6 +98,8 @@ storage:
 | `GOTHROUGH_TLS_ENABLED` | TLS 开关，建议填写 `true` / `false` |
 | `GOTHROUGH_TLS_CERT_FILE` | PEM 证书链文件路径 |
 | `GOTHROUGH_TLS_KEY_FILE` | PEM 私钥文件路径 |
+| `GOTHROUGH_HTTP3_ENABLED` | HTTP/3 开关，默认 `false`，启用时要求开启 TLS |
+| `GOTHROUGH_HTTP3_ADVERTISED_PORT` | 向浏览器公布的公网 UDP 端口，默认 `0` 表示使用监听端口，自定义值范围为 1～65535 |
 
 文件和环境变量提供的相对证书路径使用同一规则；未加载配置文件时相对于工作目录解析。环境变量指进程环境，后端不会自动读取 `.env`。
 
@@ -118,7 +120,13 @@ GOTHROUGH_TLS_CERT_FILE="C:/certs/server.crt" \
 GOTHROUGH_TLS_KEY_FILE="C:/certs/server.key" ./release/gothrough.exe
 ```
 
-启动前校验端口、监听地址和启用 TLS 时的证书/私钥是否可加载；校验失败不会初始化或清理上传目录。修改配置或环境变量后需要重启进程，不提供热更新。
+服务先校验端口、监听地址及启用 TLS 时的证书和私钥，再绑定所需端口并准备存储。配置校验或端口绑定失败时，上传目录保持原样。修改配置或环境变量后需要重启进程。
+
+## HTTP/3
+
+开启 `server.tls.enabled` 并配置证书和私钥，然后设置 `server.http3.enabled: true` 或 `GOTHROUGH_HTTP3_ENABLED=true`。TCP 上的 HTTPS 与 UDP 上的 HTTP/3 共用证书和 `server.port`。通过证书覆盖的 HTTPS 地址访问，并在防火墙、路由器或云安全组放通实际对外的 TCP 和 UDP 端口。如果桌面启动时打开 `localhost`，而证书覆盖的是域名，可将 `server.open_browser` 设为 `false`，自行打开对应域名。
+
+GoThrough 通过 TCP 上的 HTTPS 响应发送 `Alt-Svc`。UDP 不通时，浏览器仍可通过 TCP 使用 HTTPS。如果公网 UDP 端口与监听端口不同，将 `server.http3.advertised_port` 设为公网 UDP 端口。此设置只影响对外公告的端口。传输时可在浏览器开发者工具的 Network 面板确认请求的协议列显示 `h3`。 [Docker 端口映射](DOCKER.zh-CN.md#http3)
 
 ## 图片剪贴板
 
