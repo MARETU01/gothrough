@@ -36,7 +36,7 @@ async function mockPreview(page: Page, kind: 'image' | 'pdf', failure?: number) 
 
 test('retries a missing image in place when the resource becomes available', async ({ page }) => {
   const recover = await mockPreview(page, 'image', 404);
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('tabpanel', { name: filename });
   await expect(dialog.getByRole('alert')).toContainText('file no longer exists');
   recover();
   await dialog.getByRole('button', { name: 'Retry', exact: true }).click();
@@ -47,7 +47,7 @@ test('retries a missing image in place when the resource becomes available', asy
 
 test('image zoom, original size, drag, keyboard and responsive layout', async ({ page, browserName, isMobile }) => {
   await mockPreview(page, 'image');
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('tabpanel', { name: filename });
   const original = dialog.getByRole('button', { name: 'Actual size', exact: true });
   await expect(original).toBeEnabled();
   const stage = page.locator('.image-viewer-stage');
@@ -76,11 +76,15 @@ test('image zoom, original size, drag, keyboard and responsive layout', async ({
   await expect(dialog.locator('output')).not.toHaveText('100%');
   await stage.dblclick();
   await expect(dialog.locator('output')).toHaveText('100%');
+  await stage.scrollIntoViewIfNeeded();
   const before = await image.getAttribute('style');
   const bounds = (await stage.boundingBox())!;
-  await page.mouse.move(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
-  await page.mouse.down(); await page.mouse.move(bounds.x + bounds.width / 2 + 60, bounds.y + bounds.height / 2 + 40); await page.mouse.up();
-  expect(await image.getAttribute('style')).not.toBe(before);
+  const dragStart = { x: bounds.x + bounds.width / 3, y: bounds.y + bounds.height / 3 };
+  await page.mouse.move(dragStart.x, dragStart.y);
+  await page.mouse.down();
+  await page.mouse.move(dragStart.x + 60, dragStart.y + 40, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(() => image.getAttribute('style')).not.toBe(before);
   // Playwright cannot send a native wheel event to mobile WebKit.
   if (browserName === 'webkit' && isMobile) await stage.dispatchEvent('wheel', { deltaY: -100, clientX: bounds.x + bounds.width / 2, clientY: bounds.y + bounds.height / 2 });
   else await page.mouse.wheel(0, -100);
@@ -114,7 +118,7 @@ test('touch pointers pinch to zoom and release cleanly', async ({ page }) => {
 
 test('missing PDF shows a readable error without an iframe', async ({ page }) => {
   await mockPreview(page, 'pdf', 404);
-  await expect(page.getByRole('dialog').getByRole('alert')).toContainText('Unable to preview');
+  await expect(page.getByRole('tabpanel', { name: filename }).getByRole('alert')).toContainText('Unable to preview');
   await expect(page.locator('iframe')).toHaveCount(0);
 });
 
@@ -122,6 +126,6 @@ for (const kind of ['image', 'pdf'] as const) {
   test(`${kind} resource authentication failure returns to unlock`, async ({ page }) => {
     await mockPreview(page, kind, 401);
     await expect(page.locator('#access-password')).toBeVisible();
-    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(page.getByRole('tabpanel', { name: filename })).toHaveCount(0);
   });
 }

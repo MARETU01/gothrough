@@ -15,7 +15,7 @@ type AccessState = { enabled: boolean; authenticated: boolean };
 
 export function AccessGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
-  const { draft: preservedDraft } = useEditorDraft();
+  const { drafts } = useEditorDraft();
   const queue = useContext(UploadQueueContext);
   const suspendForAuth = queue?.suspendForAuth;
   const discardForLogout = queue?.discardForLogout;
@@ -93,7 +93,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
       <span className="access-eyebrow">{t('auth.privateSpace')}</span>
       <h1 id="access-title">{t('auth.title')}</h1>
       <p className="access-description">{t('auth.description')}</p>
-      {preservedDraft && <StatusMessage>{t('auth.draftPreserved')}</StatusMessage>}
+      {drafts.size > 0 && <StatusMessage>{t('auth.draftPreserved')}</StatusMessage>}
       {queue?.items.some(item => item.state !== 'success') && <StatusMessage>{t('auth.uploadsPreserved')}</StatusMessage>}
       {access ? <form onSubmit={event => void login(event)}>
         <label htmlFor="access-password">{t('auth.password')}</label>

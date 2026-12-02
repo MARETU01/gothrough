@@ -26,7 +26,11 @@ GoThrough 是一个可自托管的文件传输工具和共享剪贴板。把它�
 启动 Docker 后，用已发布的镜像运行 GoThrough。
 
 ```sh
-docker run -d --name gothrough --stop-timeout 40 -p 9815:9815 --mount type=volume,source=gothrough-data,target=/data maretu01/gothrough:latest
+docker run -d \
+  --name gothrough \
+  -p 9815:9815 \
+  -v gothrough-data:/data \
+  maretu01/gothrough:latest
 ```
 
 启动后打开 <http://localhost:9815>。上传文件和剪贴板历史保存在 `gothrough-data` 卷中。Compose、端口和 HTTPS 的配置见 [Docker 部署指南](docs/DOCKER.zh-CN.md)。Windows 下请在 PowerShell 中执行这条命令。
@@ -40,7 +44,7 @@ docker run -d --name gothrough --stop-timeout 40 -p 9815:9815 --mount type=volum
 ## 能做什么
 
 - **传大文件和文件夹。** 支持并发分块上传、多文件排队，在同一会话中可暂停、恢复、取消或重试。上传文件夹时保留目录结构，在 GoThrough 里切换页面时上传会继续。
-- **查找、预览和下载文件。** 支持搜索、排序、把所选文件和文件夹打包成 ZIP，预览图片、PDF 和浏览器支持的音视频，也能编辑 UTF-8 文本和基础 Excel 单元格。 [预览和编辑范围](docs/TRANSFER.zh-CN.md#文件预览)
+- **查找、预览和下载文件。** 在资源管理器浏览文件夹，在标签里打开多个文件，也可把所选内容打包成 ZIP。支持预览图片、PDF 和浏览器支持的音视频，以及编辑 UTF-8 文本和基础 Excel 单元格。 [预览和编辑范围](docs/TRANSFER.zh-CN.md#文件预览)
 - **共享文字和截图。** 在剪贴板中发布链接、文字和图片，服务重启后仍保留历史。一键复制需要 HTTPS 或 `localhost`，以及浏览器授权。 [剪贴板说明](docs/TRANSFER.zh-CN.md#剪贴板接口)
 - **在手机、平板和电脑上使用。** 网页布局适应不同屏幕，界面可切换简体中文和英文。
 

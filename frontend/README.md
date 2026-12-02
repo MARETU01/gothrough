@@ -51,7 +51,9 @@ Add features to `src/config/features.ts` and the Go SPA fallback allowlist in `i
 
 Requests, responses, and recovery rules belong to [Transfer and APIs](../docs/TRANSFER.md). Pages call `src/services/`; tests use server-paginated responses.
 
-File lists use cards at widths up to 1024px and tables on wider screens. Disk statistics start collapsed at widths up to 600px and in short landscape viewports, with an available-space summary below the search controls. Desktop action columns have bounded widths and wrapping confirmation controls. Browser tests cover both sides of the table breakpoint, narrow clipboard layouts, Chinese/English labels, and deletion confirmation.
+The shared `Select` uses a native form control. Browsers that support customizable select apply the shared picker styles. Other browsers use their system picker.
+
+The Files page has a collapsible Explorer and a tab area for the file list and previews. The file list uses cards when its panel is at most 870 px wide and a table when there is more room. Disk statistics start collapsed at viewport widths up to 600 px and in short landscape viewports. Browser tests cover tabbed drafts, both list layouts, narrow clipboard layouts, Chinese and English labels, and deletion confirmation.
 
 ## Browser workflow tests
 

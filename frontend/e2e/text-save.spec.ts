@@ -13,7 +13,7 @@ test('confirms a real text save after a lost response without overwriting later 
   await page.goto('/files');
   await page.getByRole('searchbox').fill(name);
   await page.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('tabpanel');
   await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
   await dialog.getByLabel('File content', { exact: true }).fill('first save\n');
   const writes: string[] = [];

@@ -1,6 +1,5 @@
 .files-header { display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap; margin-bottom: 24px; }
 .files-header h1 { margin: 0 0 10px; color: #00796b; font-size: 30px; }
-.files-header p { color: #546e6a; font-size: 14px; }
 .files-page .files-sync-note { color: #546e6a; font-size: 13px; margin: 8px 0 14px; }
 .files-header .files-sync-note { margin-bottom: 0; }
 .files-actions { display: flex; gap: 10px; flex-wrap: wrap; }
@@ -66,7 +65,7 @@
 .files-pagination button[aria-current='page'] { background: #00796b; border-color: #00796b; color: white; }
 .files-pagination span { font-size: 12px; color: #546e6a; }
 /* Use cards while five table columns and confirmation actions cannot fit. */
-@media (max-width: 1024px) {
+@container files-list (max-width: 870px) {
   .files-table-scroll { border: 0; overflow: visible; }
   .files-table-scroll table, .files-table-scroll tbody { display: block; }
   .files-table-scroll thead { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -91,7 +90,6 @@
   .files-container { padding: 20px 14px; }
   .files-header { gap: 10px; margin-bottom: 12px; }
   .files-header h1 { font-size: 24px; }
-  .files-header .files-description { display: none; }
   .files-actions { gap: 8px; }
   .files-actions [data-slot='button'] { padding-inline: 10px; }
   .files-location, .files-toolbar, .files-disk { margin-bottom: 10px; }

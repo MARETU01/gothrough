@@ -20,9 +20,9 @@ interface SpreadsheetEditorDraft {
 export type EditorDraft = TextEditorDraft | SpreadsheetEditorDraft;
 
 export const EditorDraftContext = createContext<{
-  draft: EditorDraft | null;
+  drafts: ReadonlyMap<string, EditorDraft>;
   remember: (draft: EditorDraft) => void;
   discard: (name: string) => void;
-}>({ draft: null, remember: () => {}, discard: () => {} });
+}>({ drafts: new Map(), remember: () => {}, discard: () => {} });
 
 export const useEditorDraft = () => useContext(EditorDraftContext);

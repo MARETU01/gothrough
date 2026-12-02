@@ -26,7 +26,11 @@ GoThrough is a self-hosted file transfer tool and shared clipboard. Run it on yo
 With Docker running, start GoThrough from the published image.
 
 ```sh
-docker run -d --name gothrough --stop-timeout 40 -p 9815:9815 --mount type=volume,source=gothrough-data,target=/data maretu01/gothrough:latest
+docker run -d \
+  --name gothrough \
+  -p 9815:9815 \
+  -v gothrough-data:/data \
+  maretu01/gothrough:latest
 ```
 
 Open <http://localhost:9815>. The `gothrough-data` volume stores uploaded files and clipboard history. See the [Docker guide](docs/DOCKER.md) for Compose, configuration, and HTTPS. On Windows, run the command in PowerShell.
@@ -40,7 +44,7 @@ For access over the internet, set an access password and serve GoThrough over HT
 ## What you can do
 
 - **Transfer large files and folders.** Upload in concurrent chunks, queue multiple files, and pause, resume, cancel, or retry in the same session. Folder uploads keep their structure, and transfers continue as you switch pages within GoThrough.
-- **Find, preview, and download files.** Search and sort your files, download a selection as a ZIP, preview images, PDF, and supported media, or edit UTF-8 text and basic Excel cell values. [Supported formats and editing limits](docs/TRANSFER.md#file-preview)
+- **Find, preview, and download files.** Browse folders in the Explorer, open several files in tabs, and download a selection as a ZIP. Preview images, PDF, and supported media, or edit UTF-8 text and basic Excel cell values. [Supported formats and editing limits](docs/TRANSFER.md#file-preview)
 - **Share text and screenshots.** Publish links, notes, and images to the shared clipboard. Clipboard history survives restarts. One-click copying requires HTTPS or `localhost` and browser permission. [Clipboard guide](docs/TRANSFER.md#clipboard-api)
 - **Use a browser in English or Simplified Chinese.** The layout adapts to phones, tablets, and desktop screens.
 

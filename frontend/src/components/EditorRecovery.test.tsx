@@ -50,8 +50,8 @@ it('blocks browser-style back navigation, keeps edits on cancel, and discards on
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '放弃修改' })); });
   expect(screen.getByText('Other page')).toBeTruthy();
   await act(async () => { await router.navigate('/files'); });
-  expect(screen.getByText('edit.txt')).toBeTruthy();
-  expect(screen.queryByRole('dialog')).toBeNull();
+  expect(screen.getByRole('button', { name: '预览 edit.txt' })).toBeTruthy();
+  expect(screen.queryByRole('tab', { name: 'edit.txt' })).toBeNull();
 });
 
 it('restores an expired-session draft with its original version and keeps unload protection while locked', async () => {

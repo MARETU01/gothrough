@@ -7,18 +7,22 @@ import { apiErrorDescriptor } from '@/services/errors';
 import { NOT_MODIFIED, useRemoteData, type RemoteLoadContext } from '@/hooks/useRemoteData';
 import { usePageTitle } from '@/hooks/usePageTitle';
 import { Button } from '@/components/ui/button';
+import { ConfirmPanel } from '@/components/ConfirmActions';
 import { Select } from '@/components/ui/select';
 import { StatusMessage } from '@/components/StatusMessage';
 import { FilePreview } from '@/components/FilePreview';
-import { ArrowUp, ChevronDown, ChevronRight, Download, File, Folder, Upload } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronRight, Download, File, Folder, FolderTree, Upload } from 'lucide-react';
 import { DeleteAction } from '@/components/DeleteButton';
 import { RefreshButton } from '@/components/RefreshButton';
 import { Timestamp } from '@/components/Timestamp';
 import { useAutoRefresh } from '@/hooks/useAutoRefresh';
 import { DISK_REFRESH_INTERVAL_MS, FILE_SEARCH_DELAY_MS, FILES_REFRESH_INTERVAL_MS } from '@/config/files';
-import { useEditorDraft } from '@/contexts/EditorDraftContext';
 import { FileSelectionBar } from './FileSelectionBar';
+import { FileExplorer } from './FileExplorer';
+import { FileWorkspaceTabs } from './FileWorkspaceTabs';
+import { useFileWorkspace } from './useFileWorkspace';
 import './FilesPage.css';
+import './FileWorkspace.css';
 
 const PAGE_SIZE = 20;
 type BrowserEntry = FileBrowserEntry;
@@ -33,7 +37,12 @@ export default function FilesPage() {
   const [sort, setSort] = useState('mtime_desc');
   const [page, setPage] = useState(1);
   const [diskExpanded, setDiskExpanded] = useState(false);
+  const [explorerExpanded, setExplorerExpanded] = useState(false);
+  const [rootListing, setRootListing] = useState<FileListData | null>(null);
+  const [treeRevision, setTreeRevision] = useState(0);
   const diskDetailsId = useId();
+  const explorerId = useId();
+  const workspace = useFileWorkspace();
   const requestedDirectory = searchParams.get('dir') ?? '';
   const requestKey = JSON.stringify([requestedDirectory, query.text, sort, page]);
   const [acceptedRequestKey, setAcceptedRequestKey] = useState('');
@@ -62,7 +71,12 @@ export default function FilesPage() {
     forceScan.current = false;
     const result = await listFiles(signal, context?.background && acceptedKey.current === requestKey ? etag.current : undefined,
       { directory: requestedDirectory, search: query.text, sort, page, pageSize: PAGE_SIZE, ...(revalidate ? { refresh: true } : {}) });
-    context?.onAccepted(() => { etag.current = result.etag; acceptedKey.current = requestKey; setAcceptedRequestKey(requestKey); });
+    context?.onAccepted(() => {
+      etag.current = result.etag;
+      acceptedKey.current = requestKey;
+      setAcceptedRequestKey(requestKey);
+      if (!result.notModified && !result.directory && !query.text && result.page === 1) setRootListing(result);
+    });
     return result.notModified ? NOT_MODIFIED : result;
   }, [requestedDirectory, query, sort, page, requestKey]);
   const { data, setData, loading, error, setError, backgroundError, refresh, cancel, cancelBackground, mounted } =
@@ -73,8 +87,12 @@ export default function FilesPage() {
   const [notice, setNotice] = useState<Message>('');
   const [confirming, setConfirming] = useState<BrowserEntry | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
-  const { draft: preservedDraft } = useEditorDraft();
-  const [previewing, setPreviewing] = useState<string | null>(() => preservedDraft?.name ?? null);
+  const previewing = workspace.active;
+  const workspaceConfirming = workspace.closing !== null || workspace.navigation !== null;
+  const unconfirmedWorkspaceSave = [...workspace.drafts.values()].some(draft => draft.operation) || workspace.busy;
+  const confirmWorkspaceMessage = workspace.navigation
+    ? workspace.drafts.size > 1 ? 'workspace.leaveDrafts' : unconfirmedWorkspaceSave ? 'edit.discardUnconfirmed' : 'edit.discard'
+    : workspace.closing && workspace.drafts.get(workspace.closing)?.operation ? 'workspace.discardUnconfirmedTab' : 'workspace.discardTab';
   const deleteInProgress = useRef(false);
   const deleteController = useRef<AbortController | null>(null);
   useEffect(() => () => deleteController.current?.abort(), []);
@@ -124,16 +142,23 @@ export default function FilesPage() {
   function stopBackground() { cancelBackground(); cancelDiskBackground(); }
   async function refreshAll() { await Promise.all([refresh(), refreshDisk()]); }
 
+  function refreshExplorer() {
+    if (requestedDirectory || query.text || page !== 1) setRootListing(null);
+    setTreeRevision(revision => revision + 1);
+  }
+
   function manualRefresh() {
     if (deleteInProgress.current || searchDebouncing) return;
     clearSelection();
     setConfirming(null);
     forceScan.current = true;
+    refreshExplorer();
     void refreshAll();
   }
 
   function refreshAfterEdit() {
     etag.current = undefined;
+    refreshExplorer();
     void refreshAll();
   }
 
@@ -172,6 +197,19 @@ export default function FilesPage() {
       else next.delete('dir');
       return next;
     });
+  }
+
+  function exploreDirectory(name: string) {
+    workspace.select(null);
+    setExplorerExpanded(false);
+    openDirectory(name);
+  }
+
+  function openPreview(name: string, origin: HTMLButtonElement) {
+    stopBackground();
+    setBulkConfirming(false);
+    setExplorerExpanded(false);
+    workspace.select(name, origin);
   }
 
   const folderCount = data?.folder_count ?? 0;
@@ -224,8 +262,13 @@ export default function FilesPage() {
         } else setNotice(message('files.deleted', { name }));
         setConfirming(null);
       }
-      setData(previous => previous ? { ...previous, files: previous.files.filter(file => !deleted.some(entry =>
-        file.name === entry.name || (entry.folder && file.name.startsWith(entry.name + '/')))) } : previous);
+      const removeDeleted = (previous: FileListData | null) => previous ? {
+        ...previous, files: previous.files.filter(file => !deleted.some(entry =>
+          file.name === entry.name || (entry.folder && file.name.startsWith(entry.name + '/')))),
+      } : previous;
+      setData(removeDeleted);
+      setRootListing(removeDeleted);
+      refreshExplorer();
       etag.current = undefined;
       // Both actions resync without clearing their success or per-item feedback.
       await Promise.all([refresh({ background: true }), refreshDisk({ background: true })]);
@@ -234,6 +277,7 @@ export default function FilesPage() {
         setError(message('files.deleteUnconfirmed', { error: apiErrorDescriptor(err) }));
         forceScan.current = true;
         etag.current = undefined;
+        refreshExplorer();
         await Promise.all([refresh({ background: true }), refreshDisk({ background: true })]);
         if (bulk) setBulkConfirming(false);
       }
@@ -248,12 +292,37 @@ export default function FilesPage() {
     <main className="files-page content-page">
       <div className="files-container content-container">
         <header className="files-header">
-          <div><h1>{t("已上传文件")}</h1><p className="files-description">{t("浏览和管理已上传的文件")}</p><p className="files-sync-note">{autoPaused ? t("操作期间暂停自动更新") : t('files.interval', { seconds: FILES_REFRESH_INTERVAL_MS / 1000 })}</p></div>
+          <div><h1>{t("已上传文件")}</h1><p className="files-sync-note">{autoPaused ? t("操作期间暂停自动更新") : t('files.interval', { seconds: FILES_REFRESH_INTERVAL_MS / 1000 })}</p></div>
           <div className="files-actions">
             <RefreshButton loading={listingBusy || diskLoading} disabled={mutationBusy} onClick={manualRefresh} />
             <Button asChild><Link to="/upload"><Upload aria-hidden="true" />{t("上传文件")}</Link></Button>
           </div>
         </header>
+        <div className="file-workspace">
+          <Button type="button" className="workspace-explorer-toggle" variant="outline" aria-expanded={explorerExpanded} aria-controls={explorerId}
+            onClick={() => setExplorerExpanded(value => !value)}><FolderTree aria-hidden="true" />{t('workspace.explorer')}</Button>
+          <div className="workspace-sidebar" id={explorerId} data-expanded={explorerExpanded}>
+            <FileExplorer directory={directory} active={previewing} revision={treeRevision} root={rootListing}
+              browserListing={!query.text && !staleResults && data?.page === 1 ? data : null}
+              browserDirectory={!query.text && page === 1 ? requestedDirectory : undefined} browserLoading={loading} initialLoading={!data && loading}
+              disabled={mutationBusy || workspace.busy || workspaceConfirming}
+              onDirectory={exploreDirectory} onPreview={openPreview} />
+          </div>
+          <div className="workspace-main">
+            <FileWorkspaceTabs workspace={workspace} disabled={mutationBusy} />
+            {workspaceConfirming && <div className="workspace-confirm">
+              <ConfirmPanel message={t(confirmWorkspaceMessage, { name: workspace.closing })}
+                disabled={workspace.busy} confirmLabel={t('edit.discardConfirm')} cancelLabel={t('edit.keepEditing')}
+                onConfirm={workspace.navigation?.discard ?? workspace.discardAndClose}
+                onCancel={() => {
+                  if (workspace.navigation) {
+                    workspace.navigation.cancel();
+                    workspace.tabButtons.current.get(previewing)?.focus();
+                  } else workspace.cancelClose();
+                }} />
+            </div>}
+        <div className="workspace-view workspace-browser" id={workspace.id + '-panel-0'} role="tabpanel"
+          aria-labelledby={workspace.id + '-tab-0'} hidden={previewing !== null} inert={workspaceConfirming}>
         <div className="files-location">
           <nav className="files-breadcrumbs" aria-label={t('browser.path')}>
             <button type="button" disabled={mutationBusy} aria-current={!directory ? 'page' : undefined} onClick={() => openDirectory('')}>{t('browser.root')}</button>
@@ -309,9 +378,9 @@ export default function FilesPage() {
             <tbody role="rowgroup">{pageFiles.map(file => <tr role="row" key={file.name}>
               <td role="cell" className="files-select"><label><input type="checkbox" aria-label={t('batch.select', { name: file.name })}
                 checked={selected.some(entry => entry.name === file.name)} disabled={resultActionsDisabled || bulkConfirming || loading} onChange={() => toggleSelection(file)} /></label></td>
-              <td role="cell" className="files-name">{file.folder ? <button type="button" className="files-folder-link" disabled={resultActionsDisabled} aria-label={t('browser.open', { name: file.name })} onClick={() => openDirectory(file.name)}><Folder aria-hidden="true" /><span>{file.label}</span></button> : <span className="files-file-label"><File aria-hidden="true" /><span>{file.label}</span></span>}</td><td role="cell" className="files-size" data-label={t('大小')}>{file.size_display}</td><td role="cell" className="files-time" data-label={t('修改时间')}>{file.folder ? '—' : <Timestamp value={file.mtime} />}</td>
+              <td role="cell" className="files-name">{file.folder ? <button type="button" className="files-folder-link" disabled={resultActionsDisabled} aria-label={t('browser.open', { name: file.name })} onClick={() => openDirectory(file.name)}><Folder aria-hidden="true" /><span>{file.label}</span></button> : <button type="button" className="files-folder-link files-file-label" disabled={resultActionsDisabled} onClick={event => openPreview(file.name, event.currentTarget)}><File aria-hidden="true" /><span>{file.label}</span></button>}</td><td role="cell" className="files-size" data-label={t('大小')}>{file.size_display}</td><td role="cell" className="files-time" data-label={t('修改时间')}>{file.folder ? '—' : <Timestamp value={file.mtime} />}</td>
               <td role="cell">{file.folder ? <div className="files-action-controls"><Button asChild variant="outline"><a href={staleResults ? undefined : downloadSelectionUrl([file.name])} role={staleResults ? 'link' : undefined} aria-disabled={staleResults || undefined} download aria-label={t('folders.download', { name: file.name })}><Download aria-hidden="true" />{t('folders.zip')}</a></Button></div> : <div className="files-row-actions"><div className="files-action-controls">
-                <Button type="button" variant="outline" aria-label={t('preview.open', { name: file.name })} disabled={resultActionsDisabled} onClick={event => { event.currentTarget.focus(); stopBackground(); setBulkConfirming(false); setPreviewing(file.name); }}>{t('preview.button')}</Button>
+                <Button type="button" variant="outline" aria-label={t('preview.open', { name: file.name })} disabled={resultActionsDisabled} onClick={event => openPreview(file.name, event.currentTarget)}>{t('preview.button')}</Button>
                 <Button asChild variant="outline"><a href={staleResults ? undefined : downloadFileUrl(file.name)} role={staleResults ? 'link' : undefined} aria-disabled={staleResults || undefined} download aria-label={t('files.download', { name: file.name })}><Download aria-hidden="true" />{t("下载")}</a></Button>
                 <DeleteAction confirming={confirming?.name === file.name && !staleResults} disabled={resultActionsDisabled || !file.delete_version} busy={deleting === file.name} label={t('files.delete', { name: file.name })} confirmLabel={t('files.confirmDelete', { name: file.name })} onRequest={() => { stopBackground(); clearSelection(); setConfirming(file); }} onConfirm={() => { if (confirming?.name === file.name) void handleDelete([confirming]); }} onCancel={() => setConfirming(null)} />
               </div><div className="files-actions-sizing" aria-hidden="true">
@@ -330,8 +399,14 @@ export default function FilesPage() {
             <span>{t('files.pages', { current: currentPage, total: totalPages })}</span>
           </nav>}
         </section>}
+        </div>
+        {workspace.names.map((name, index) => <div key={name} className="workspace-view" id={workspace.id + '-panel-' + (index + 1)}
+          role="tabpanel" aria-labelledby={workspace.id + '-tab-' + (index + 1)} hidden={name !== previewing} inert={workspaceConfirming}>
+          {name === previewing && <FilePreview inline name={name} onClose={() => workspace.close(name)} onSaved={refreshAfterEdit} onBusyChange={workspace.setBusy} />}
+        </div>)}
+          </div>
+        </div>
       </div>
-      {previewing !== null && <FilePreview key={previewing} name={previewing} onClose={() => setPreviewing(null)} onSaved={refreshAfterEdit} />}
     </main>
   );
 }
