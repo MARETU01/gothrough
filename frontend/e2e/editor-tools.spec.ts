@@ -17,7 +17,7 @@ test('backs up and compares a real text conflict while keeping local edits', { t
   await page.addInitScript(() => localStorage.setItem('gothrough.language', 'en'));
   const name = `conflict-${testInfo.project.name}-${Date.now()}.txt`;
   await upload(page, name, Buffer.from('original text\n'));
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('tabpanel');
   await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
   const input = dialog.getByLabel('File content', { exact: true });
   const draft = '<b>local draft</b>\nsecond line';
@@ -61,7 +61,7 @@ test('navigates a workbook using the keyboard, exports its typed draft and saves
   await page.addInitScript(() => localStorage.setItem('gothrough.language', 'en'));
   const name = `keys-${testInfo.project.name}-${Date.now()}.xlsx`;
   await upload(page, name, await readFile(new URL('./fixtures/basic.xlsx', import.meta.url)));
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('tabpanel');
   const initial = dialog.getByRole('button', { name: 'Select cell A1', exact: true });
   await initial.focus(); await initial.press('ArrowRight');
   const target = dialog.getByRole('button', { name: 'Select cell B1', exact: true });

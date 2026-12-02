@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { createMemoryRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { AppRoutes } from './router';
 import { UploadQueueProvider } from '@/contexts/UploadQueueProvider';
@@ -33,9 +34,8 @@ beforeEach(() => {
 afterEach(cleanup);
 
 function openApp(path = '/') {
-  return render(<StrictMode><MemoryRouter initialEntries={[path]}>
-    <UploadQueueProvider><AppRoutes /></UploadQueueProvider>
-  </MemoryRouter></StrictMode>);
+  const router = createMemoryRouter([{ path: '*', element: <AppRoutes /> }], { initialEntries: [path] });
+  return render(<StrictMode><UploadQueueProvider><RouterProvider router={router} /></UploadQueueProvider></StrictMode>);
 }
 
 it('keeps a transfer running while navigating between lazy pages', async () => {

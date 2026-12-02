@@ -1,5 +1,5 @@
 import { createElement } from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -77,6 +77,8 @@ const openPage = (initialEntries = ['/files']) => {
   return { ...render(createElement(RouterProvider, { router })), router };
 };
 
+const browse = () => within(screen.getByRole('tabpanel', { name: '文件列表' }));
+
 const advancePoll = (milliseconds = FILES_REFRESH_INTERVAL_MS) =>
   act(async () => { await vi.advanceTimersByTimeAsync(milliseconds); });
 
@@ -87,7 +89,7 @@ it('coalesces keystrokes and keeps the previous results visible but inactive unt
   const input = screen.getByRole('searchbox');
   fireEvent.change(input, { target: { value: '0' } });
   fireEvent.change(input, { target: { value: '01' } });
-  expect(screen.getByText('文件 02.txt')).toBeTruthy();
+  expect(browse().getByText('文件 02.txt')).toBeTruthy();
   expect(screen.getByRole('checkbox', { name: '全选当前页' })).toHaveProperty('disabled', true);
   expect(screen.getByRole('button', { name: '删除 文件 02.txt' })).toHaveProperty('disabled', true);
   expect(screen.getByRole('link', { name: '下载 文件 02.txt' }).hasAttribute('href')).toBe(false);
@@ -96,10 +98,10 @@ it('coalesces keystrokes and keeps the previous results visible but inactive unt
   await advancePoll(1);
   expect(listFiles).toHaveBeenCalledTimes(2);
   expect(listFiles).toHaveBeenLastCalledWith(expect.any(AbortSignal), undefined, expect.objectContaining({ search: '01', page: 1 }));
-  expect(screen.getByText('文件 02.txt')).toBeTruthy();
+  expect(browse().getByText('文件 02.txt')).toBeTruthy();
 
   await act(async () => { respond(makeData()); });
-  expect(screen.queryByText('文件 02.txt')).toBeNull();
+  expect(browse().queryByText('文件 02.txt')).toBeNull();
   expect(screen.getByRole('checkbox', { name: '选择 文件 01.txt' })).toHaveProperty('disabled', false);
 });
 
@@ -119,11 +121,11 @@ it('shows long deletion progress, allows stopping, and resyncs partial changes',
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 文件 01.txt' })); });
   await advancePoll(31000);
   expect(signal.aborted).toBe(false);
-  expect(screen.getByText(/大目录可能需要较长时间/)).toBeTruthy();
+  expect(browse().getByText(/大目录可能需要较长时间/)).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '中止删除' })); });
   expect(signal.aborted).toBe(true);
   expect(screen.getByRole('alert').textContent).toContain('部分内容可能已删除');
-  expect(screen.queryByText('文件 01.txt')).toBeNull();
+  expect(browse().queryByText('文件 01.txt')).toBeNull();
   expect(screen.queryByRole('button', { name: '中止删除' })).toBeNull();
   expect(getDiskInfo).toHaveBeenCalledTimes(2);
   expect(vi.mocked(listFiles).mock.calls.at(-1)?.[2]?.refresh).toBe(true);
@@ -136,7 +138,7 @@ it('aborts deletion when leaving the file page', async () => {
     signal.addEventListener('abort', () => reject(new Error('cancelled')), { once: true });
   }));
   const view = openPage();
-  await screen.findByText('文件 01.txt');
+  await browse().findByText('文件 01.txt');
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除 文件 01.txt' })); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 文件 01.txt' })); });
   await act(async () => { view.unmount(); });
@@ -145,7 +147,7 @@ it('aborts deletion when leaving the file page', async () => {
 
 it('bypasses the scan cache only on manual refresh', async () => {
   openPage();
-  await screen.findByText('文件 01.txt');
+  await browse().findByText('文件 01.txt');
   expect(vi.mocked(listFiles).mock.calls[0][2]?.refresh).toBeUndefined();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '刷新' })); });
   expect(vi.mocked(listFiles).mock.calls.at(-1)?.[2]?.refresh).toBe(true);
@@ -153,27 +155,27 @@ it('bypasses the scan cache only on manual refresh', async () => {
 
 it('selects only the current page and clears selection on pagination, sorting, and search', async () => {
   openPage();
-  await screen.findByText('文件 01.txt');
+  await browse().findByText('文件 01.txt');
   await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: '全选当前页' })); });
-  expect(screen.getByText('已选 20 项')).toBeTruthy();
+  expect(browse().getByText('已选 20 项')).toBeTruthy();
   const download = screen.getByRole('link', { name: '下载 ZIP' });
   const paths = new URL(download.getAttribute('href')!, 'http://localhost').searchParams.getAll('path');
   expect(paths).toHaveLength(20);
   expect(paths).not.toContain('文件 21.txt');
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '下一页' })); });
-  expect(screen.getByText('已选 0 项')).toBeTruthy();
+  expect(browse().getByText('已选 0 项')).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: '选择 文件 21.txt' })); });
-  expect(screen.getByText('已选 1 项')).toBeTruthy();
+  expect(browse().getByText('已选 1 项')).toBeTruthy();
   await act(async () => { fireEvent.change(screen.getByRole('combobox', { name: '文件排序' }), { target: { value: 'name_asc' } }); });
-  expect(screen.getByText('已选 0 项')).toBeTruthy();
+  expect(browse().getByText('已选 0 项')).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: '选择 文件 01.txt' })); });
   await act(async () => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: '01' } }); });
-  expect(screen.getByText('已选 0 项')).toBeTruthy();
+  expect(browse().getByText('已选 0 项')).toBeTruthy();
 });
 
 it('confirms deletion, restores focus on cancel, and retains only failed items for retry', async () => {
   const data = makeData();
-  openPage(); await screen.findByText('文件 01.txt');
+  openPage(); await browse().findByText('文件 01.txt');
   await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: '选择 文件 01.txt' })); });
   await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: '选择 文件 02.txt' })); });
   const trigger = screen.getByRole('button', { name: '删除所选' });
@@ -188,13 +190,13 @@ it('confirms deletion, restores focus on cancel, and retains only failed items f
   listSource.mockResolvedValue({ ...data, files: data.files.slice(1) });
   await act(async () => { fireEvent.click(trigger); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除' })); });
-  await screen.findByText('已删除 1 项');
+  await browse().findByText('已删除 1 项');
   expect(deleteSelection).toHaveBeenCalledWith([{ path: '文件 01.txt', folder: false, delete_version: deleteVersion }, { path: '文件 02.txt', folder: false, delete_version: deleteVersion }], expect.any(AbortSignal));
   expect(screen.queryByRole('checkbox', { name: '选择 文件 01.txt' })).toBeNull();
   expect((screen.getByRole('checkbox', { name: '选择 文件 02.txt' }) as HTMLInputElement).checked).toBe(true);
-  expect(screen.getByText('已选 1 项')).toBeTruthy();
+  expect(browse().getByText('已选 1 项')).toBeTruthy();
   expect(screen.getByRole('alert').textContent).toContain('1 项删除失败');
-  expect(screen.queryByText('private fallback')).toBeNull();
+  expect(browse().queryByText('private fallback')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: '删除所选' })));
 });
 
@@ -229,7 +231,7 @@ it('drops conflicting bulk choices while preserving the other failures for retry
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除' })); });
   expect(screen.getByRole('checkbox', { name: '选择 文件 01.txt' })).toHaveProperty('checked', false);
   expect(screen.getByRole('checkbox', { name: '选择 文件 02.txt' })).toHaveProperty('checked', true);
-  expect(screen.getByText(/文件 01.txt: .*重新选择并确认/)).toBeTruthy();
+  expect(browse().getByText(/文件 01.txt: .*重新选择并确认/)).toBeTruthy();
 });
 
 it('allows downloads from an older listing while disabling unguarded deletes', async () => {
@@ -252,16 +254,16 @@ it('includes folder contents in confirmed bulk deletion and resets selection thr
   await screen.findByRole('button', { name: '打开文件夹 doc' });
   await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: '选择 doc' })); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '打开文件夹 doc' })); });
-  expect(screen.getByText('已选 0 项')).toBeTruthy();
+  expect(browse().getByText('已选 0 项')).toBeTruthy();
   await act(async () => { await view.router.navigate(-1); });
-  expect(screen.getByText('已选 0 项')).toBeTruthy();
+  expect(browse().getByText('已选 0 项')).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: '选择 doc' })); });
   vi.mocked(deleteSelection).mockResolvedValueOnce({ results: [{ path: 'doc', deleted: true }] });
   listSource.mockResolvedValue({ ...data, files: [] });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除所选' })); });
-  expect(screen.getByText(/所选文件夹及其全部内容/)).toBeTruthy();
+  expect(browse().getByText(/所选文件夹及其全部内容/)).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除' })); });
-  await screen.findByText('已删除 1 项');
+  await browse().findByText('已删除 1 项');
   expect(deleteSelection).toHaveBeenCalledWith([{ path: 'doc', folder: true, delete_version: deleteVersion }], expect.any(AbortSignal));
 });
 
@@ -276,7 +278,7 @@ it('pauses polling while selecting and resumes after clearing the selection', as
 });
 
 it('keeps the selection after transport failure and blocks duplicate mutations while deleting', async () => {
-  openPage(); await screen.findByText('文件 01.txt');
+  openPage(); await browse().findByText('文件 01.txt');
   await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: '选择 文件 01.txt' })); });
   let reject!: (error: Error) => void;
   vi.mocked(deleteSelection).mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
@@ -288,7 +290,7 @@ it('keeps the selection after transport failure and blocks duplicate mutations w
   expect(deleteSelection).toHaveBeenCalledTimes(1);
   await act(async () => { reject(new Error('network disconnected')); });
   expect(screen.getByRole('alert').textContent).toContain('network disconnected');
-  expect(screen.getByText('已选 1 项')).toBeTruthy();
+  expect(browse().getByText('已选 1 项')).toBeTruthy();
   expect((screen.getByRole('checkbox', { name: '选择 文件 01.txt' }) as HTMLInputElement).checked).toBe(true);
   expect((screen.getByRole('searchbox') as HTMLInputElement).disabled).toBe(false);
 });
@@ -296,14 +298,14 @@ it('keeps the selection after transport failure and blocks duplicate mutations w
 it('does not mark the current page selected when a retained failed item has disappeared', async () => {
   const data = { ...makeData(), files: makeData().files.slice(0, 2) };
   listSource.mockResolvedValue(data);
-  openPage(); await screen.findByText('文件 01.txt');
+  openPage(); await browse().findByText('文件 01.txt');
   await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: '选择 文件 01.txt' })); });
   vi.mocked(deleteSelection).mockResolvedValueOnce({ results: [{ path: '文件 01.txt', deleted: false, code: 'FILE_INACCESSIBLE' }] });
   listSource.mockResolvedValue({ ...data, files: data.files.slice(1) });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除所选' })); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除' })); });
   await waitFor(() => expect(screen.queryByRole('checkbox', { name: '选择 文件 01.txt' })).toBeNull());
-  expect(screen.getByText('已选 1 项')).toBeTruthy();
+  expect(browse().getByText('已选 1 项')).toBeTruthy();
   const all = screen.getByRole('checkbox', { name: '全选当前页' }) as HTMLInputElement;
   expect(all.checked).toBe(false);
   await act(async () => { fireEvent.click(all); });
@@ -316,13 +318,13 @@ it('renders server pages without paginating them again and requests the selected
   listSource.mockResolvedValue({ files: [file], total_size_display: '25 B', directory: 'doc', total: 25,
     total_files: 25, folder_count: 0, page: 2, page_size: 20, total_pages: 2 });
   openPage(['/files?dir=doc']);
-  await screen.findByText('result.txt');
-  expect(screen.getByText('第 2 / 2 页')).toBeTruthy();
+  await browse().findByText('result.txt');
+  expect(browse().getByText('第 2 / 2 页')).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '上一页' })); });
-  await waitFor(() => expect(listFiles).toHaveBeenLastCalledWith(expect.any(AbortSignal), undefined,
-    expect.objectContaining({ directory: 'doc', page: 1 })));
+  expect(listFiles).toHaveBeenCalledWith(expect.any(AbortSignal), undefined,
+    expect.objectContaining({ directory: 'doc', sort: 'mtime_desc', page: 1 }));
   await act(async () => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'result' } }); });
-  await waitFor(() => expect(listFiles).toHaveBeenLastCalledWith(expect.any(AbortSignal), undefined,
+  await waitFor(() => expect(listFiles).toHaveBeenCalledWith(expect.any(AbortSignal), undefined,
     expect.objectContaining({ directory: 'doc', search: 'result', page: 1 })));
 });
 
@@ -336,7 +338,7 @@ it('offers encoded ZIP downloads for folders and nested folders without duplicat
   const folder = await screen.findByRole('link', { name: '下载文件夹 照片' });
   expect(new URL(folder.getAttribute('href')!, 'http://localhost').pathname).toBe('/api/batch-download');
   expect(new URL(folder.getAttribute('href')!, 'http://localhost').searchParams.getAll('path')).toEqual(['照片']);
-  expect(screen.queryByText('a.txt')).toBeNull();
+  expect(browse().queryByText('a.txt')).toBeNull();
   expect(screen.queryByRole('link', { name: '下载文件夹 照片/旅行' })).toBeNull();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '打开文件夹 照片' })); });
   expect(await screen.findAllByRole('link', { name: '下载文件夹 照片/旅行' })).toHaveLength(1);
@@ -344,21 +346,21 @@ it('offers encoded ZIP downloads for folders and nested folders without duplicat
   expect(nested.pathname).toBe('/api/batch-download');
   expect(nested.searchParams.getAll('path')).toEqual(['照片/旅行']);
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '打开文件夹 照片/旅行' })); });
-  await screen.findByText('a.txt');
-  expect(screen.getByText('b.txt')).toBeTruthy();
-  expect(screen.queryByText('root.txt')).toBeNull();
+  await browse().findByText('a.txt');
+  expect(browse().getByText('b.txt')).toBeTruthy();
+  expect(browse().queryByText('root.txt')).toBeNull();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '返回上一级' })); });
   await screen.findByRole('button', { name: '打开文件夹 照片/旅行' });
   await act(async () => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'root' } }); });
-  await screen.findByText('root.txt');
+  await browse().findByText('root.txt');
   expect(screen.queryByRole('link', { name: '下载文件夹 照片' })).toBeNull();
   await act(async () => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'a.txt' } }); });
-  await screen.findByText('照片/旅行/a.txt');
+  await browse().findByText('照片/旅行/a.txt');
   expect(screen.getByRole('link', { name: '下载 照片/旅行/a.txt' }).getAttribute('href')).toBe('/api/files/' + encodeURIComponent('照片/旅行/a.txt'));
   await act(async () => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } }); });
   await screen.findByRole('button', { name: '打开文件夹 照片/旅行' });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '全部文件' })); });
-  await screen.findByText('root.txt');
+  await browse().findByText('root.txt');
 });
 
 it('paginates the current directory, keeps folders first, and restores paths through browser history', async () => {
@@ -371,15 +373,15 @@ it('paginates the current directory, keeps folders first, and restores paths thr
   expect(screen.queryByRole('button', { name: '下一页' })).toBeNull();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '打开文件夹 doc' })); });
   expect(view.router.state.location.search).toBe('?dir=doc');
-  await screen.findByText('文件 01.txt');
-  expect(screen.queryByText('root.txt')).toBeNull();
+  await browse().findByText('文件 01.txt');
+  expect(browse().queryByText('root.txt')).toBeNull();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '下一页' })); });
-  await screen.findByText('文件 21.txt');
+  await browse().findByText('文件 21.txt');
   await act(async () => { await view.router.navigate(-1); });
-  await screen.findByText('root.txt');
+  await browse().findByText('root.txt');
   await act(async () => { await view.router.navigate(1); });
   expect(screen.getByRole('button', { name: 'doc' }).getAttribute('aria-current')).toBe('page');
-  expect(screen.queryByText('root.txt')).toBeNull();
+  expect(browse().queryByText('root.txt')).toBeNull();
 });
 
 it('opens a linked folder and returns to its surviving parent when its last file is deleted', async () => {
@@ -388,14 +390,14 @@ it('opens a linked folder and returns to its surviving parent when its last file
   data.files = [keep, { ...data.files[0], name: 'doc/sub/last.txt' }];
   listSource.mockResolvedValueOnce(data).mockResolvedValue({ ...data, files: [keep] });
   openPage(['/files?dir=doc%2Fsub']);
-  await screen.findByText('last.txt');
-  expect(screen.queryByText('keep.txt')).toBeNull();
+  await browse().findByText('last.txt');
+  expect(browse().queryByText('keep.txt')).toBeNull();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除 doc/sub/last.txt' })); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 doc/sub/last.txt' })); });
-  await screen.findByText('keep.txt');
+  await browse().findByText('keep.txt');
   expect(deleteSelection).toHaveBeenCalledWith([{ path: 'doc/sub/last.txt', folder: false, delete_version: deleteVersion }], expect.any(AbortSignal));
   expect(screen.getByRole('button', { name: 'doc' }).getAttribute('aria-current')).toBe('page');
-  expect(screen.queryByText('last.txt')).toBeNull();
+  expect(browse().queryByText('last.txt')).toBeNull();
 });
 
 async function openPollingPage() {
@@ -407,12 +409,12 @@ async function openPollingPage() {
 
 it('keeps all files available after pagination, searching, and sorting', async () => {
   openPage();
-  await screen.findByText('文件 01.txt');
-  expect(screen.queryByText('文件 21.txt')).toBeNull();
+  await browse().findByText('文件 01.txt');
+  expect(browse().queryByText('文件 21.txt')).toBeNull();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '下一页' })); });
-  await screen.findByText('文件 21.txt');
+  await browse().findByText('文件 21.txt');
   await act(async () => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: '01' } }); });
-  await screen.findByText('文件 01.txt');
+  await browse().findByText('文件 01.txt');
   await act(async () => { fireEvent.change(screen.getByRole('searchbox'), { target: { value: '' } }); });
   await act(async () => { fireEvent.change(screen.getByRole('combobox'), { target: { value: 'size_desc' } }); });
   await waitFor(() => expect(screen.getAllByRole('row')[1].textContent).toContain('文件 21.txt'));
@@ -423,7 +425,7 @@ it('requires confirmation, encodes download paths, and clamps the page after del
   const data = makeData();
   listSource.mockResolvedValue(data);
   openPage();
-  await screen.findByText('文件 01.txt');
+  await browse().findByText('文件 01.txt');
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '下一页' })); });
   expect((await screen.findByRole('link', { name: '下载 文件 21.txt' })).getAttribute('href')).toBe('/api/files/' + encodeURIComponent('文件 21.txt'));
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除 文件 21.txt' })); });
@@ -432,14 +434,14 @@ it('requires confirmation, encodes download paths, and clamps the page after del
   listSource.mockResolvedValue({ ...data, files: data.files.slice(0, 20) });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 文件 21.txt' })); });
   await waitFor(() => expect(deleteSelection).toHaveBeenCalledWith([{ path: '文件 21.txt', folder: false, delete_version: deleteVersion }], expect.any(AbortSignal)));
-  await screen.findByText('文件 01.txt');
-  expect(screen.queryByText('文件 21.txt')).toBeNull();
+  await browse().findByText('文件 01.txt');
+  expect(browse().queryByText('文件 21.txt')).toBeNull();
   expect(screen.queryByRole('navigation', { name: '文件列表分页' })).toBeNull();
 });
 
 it('cancels inline confirmation without deleting and only confirms one file at a time', async () => {
   openPage();
-  await screen.findByText('文件 01.txt');
+  await browse().findByText('文件 01.txt');
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除 文件 01.txt' })); });
   expect(screen.getByRole('button', { name: '确认删除 文件 01.txt' })).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '取消' })); });
@@ -457,18 +459,18 @@ it('shows load errors with a working retry and distinguishes empty search result
   await openPollingPage();
   expect(screen.getByRole('alert').textContent).toContain('网络不可用');
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '重新加载' })); });
-  expect(screen.getByText('文件 01.txt')).toBeTruthy();
+  expect(browse().getByText('文件 01.txt')).toBeTruthy();
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'missing' } });
   await advancePoll(FILE_SEARCH_DELAY_MS);
-  expect(screen.getByText('没有找到匹配的文件。')).toBeTruthy();
+  expect(browse().getByText('没有找到匹配的文件。')).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '清除搜索' })); });
-  expect(screen.getByText('文件 01.txt')).toBeTruthy();
+  expect(browse().getByText('文件 01.txt')).toBeTruthy();
 });
 
 it('keeps deletion confirmation after failure so the same action can be retried', async () => {
   vi.mocked(deleteSelection).mockRejectedValueOnce(new Error('offline'));
   openPage();
-  await screen.findByText('文件 01.txt');
+  await browse().findByText('文件 01.txt');
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除 文件 01.txt' })); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 文件 01.txt' })); });
   expect((await screen.findByRole('alert')).textContent).toContain('offline');
@@ -485,7 +487,7 @@ it('renders the server order and requests a new sort without sorting the page lo
   listSource.mockResolvedValue({ files, directory: '', total: 2, folder_count: 0, total_files: 2,
     total_size_display: '3 B', page: 1, page_size: 20, total_pages: 1 });
   openPage();
-  await screen.findByText('文件 01.txt');
+  await browse().findByText('文件 01.txt');
   expect(screen.getAllByRole('row')[1].textContent).toContain('文件 01.txt');
   await act(async () => { fireEvent.change(screen.getByRole('combobox'), { target: { value: 'mtime_asc' } }); });
   expect(listFiles).toHaveBeenLastCalledWith(expect.any(AbortSignal), undefined,
@@ -506,18 +508,18 @@ it('updates files and storage silently, keeps search/sort/page, clamps deleted p
   listSource.mockResolvedValue({ ...data, files: [...data.files, added], disk_pct: 42, disk_free_display: '58 GB' });
   vi.mocked(getDiskInfo).mockResolvedValue({ ...data, disk_pct: 42, disk_free_display: '58 GB' });
   await advancePoll();
-  expect(screen.getByText('文件 22.txt')).toBeTruthy();
+  expect(browse().getByText('文件 22.txt')).toBeTruthy();
   expect((screen.getByRole('searchbox') as HTMLInputElement).value).toBe('文件');
   expect((screen.getByRole('combobox') as HTMLSelectElement).value).toBe('name_asc');
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('90');
   await advancePoll(DISK_REFRESH_INTERVAL_MS - FILES_REFRESH_INTERVAL_MS);
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('42');
-  expect(screen.getByText('58 GB')).toBeTruthy();
+  expect(browse().getByText('58 GB')).toBeTruthy();
   expect(screen.queryByRole('button', { name: '加载中…' })).toBeNull();
   listSource.mockResolvedValue({ ...data, files: data.files.slice(0, 20) });
   await advancePoll();
-  expect(screen.queryByText('文件 22.txt')).toBeNull();
-  expect(screen.getByText('文件 01.txt')).toBeTruthy();
+  expect(browse().queryByText('文件 22.txt')).toBeNull();
+  expect(browse().getByText('文件 01.txt')).toBeTruthy();
   const calls = vi.mocked(listFiles).mock.calls.length;
   view.unmount();
   await advancePoll(FILES_REFRESH_INTERVAL_MS * 3);
@@ -535,7 +537,8 @@ it.each(['confirmation', 'preview'])('cancels stale polling and pauses during %s
   await act(async () => { finish({ ...makeData(), files: [] }); });
   await advancePoll(FILES_REFRESH_INTERVAL_MS * 3);
   expect(listFiles).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole('cell', { name: '文件 01.txt' })).toBeTruthy();
+  if (kind === 'preview') expect(screen.getByRole('button', { name: '在标签中打开 文件 01.txt' })).toBeTruthy();
+  else expect(screen.getByRole('cell', { name: '文件 01.txt' })).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: kind === 'preview' ? '关闭' : '取消' })); });
   await advancePoll();
   expect(listFiles).toHaveBeenCalledTimes(3);
@@ -565,7 +568,7 @@ it('pauses for the whole deletion request and resumes after the foreground resyn
   listSource.mockResolvedValue({ ...data, files: data.files.slice(1) });
   await act(async () => { finish({ results: [{ path: '文件 01.txt', deleted: true }] }); });
   expect(listFiles).toHaveBeenCalledTimes(2);
-  expect(screen.queryByText('文件 01.txt')).toBeNull();
+  expect(browse().queryByText('文件 01.txt')).toBeNull();
   await advancePoll();
   expect(listFiles).toHaveBeenCalledTimes(3);
 });
@@ -578,11 +581,11 @@ it('keeps content and deletion errors when a poll fails and recovers on the next
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '取消' })); });
   listSource.mockRejectedValueOnce(new Error('offline'));
   await advancePoll();
-  expect(screen.getByText('文件 01.txt')).toBeTruthy();
+  expect(browse().getByText('文件 01.txt')).toBeTruthy();
   expect(screen.getByRole('alert').textContent).toContain('delete failed');
-  expect(screen.getByText(/自动更新暂不可用/)).toBeTruthy();
+  expect(browse().getByText(/自动更新暂不可用/)).toBeTruthy();
   await advancePoll();
-  expect(screen.queryByText(/自动更新暂不可用/)).toBeNull();
+  expect(browse().queryByText(/自动更新暂不可用/)).toBeNull();
   expect(screen.getByRole('alert').textContent).toContain('delete failed');
 });
 
@@ -601,14 +604,14 @@ it('cancels requests while hidden and refreshes immediately when visible', async
   await act(async () => { fireEvent(document, new Event('visibilitychange')); });
   expect(listFiles).toHaveBeenCalledTimes(3);
   await act(async () => { finish({ ...makeData(), files: [] }); });
-  expect(screen.getByText('文件 01.txt')).toBeTruthy();
+  expect(browse().getByText('文件 01.txt')).toBeTruthy();
 });
 
 it('does not replace selected text during a background update', async () => {
   await openPollingPage();
   const selection = window.getSelection()!;
   const range = document.createRange();
-  range.selectNodeContents(screen.getByText('文件 01.txt'));
+  range.selectNodeContents(browse().getByText('文件 01.txt'));
   selection.addRange(range);
   await advancePoll();
   expect(listFiles).toHaveBeenCalledTimes(1);
@@ -620,10 +623,10 @@ it('does not replace selected text during a background update', async () => {
 it('keeps the accepted list on 304 and makes manual refresh unconditional', async () => {
   listSource.mockResolvedValueOnce({ ...makeData(), etag: '"v1"' }).mockResolvedValue({ notModified: true, etag: '"v1"' });
   await openPollingPage();
-  const first = screen.getByText('文件 01.txt');
+  const first = browse().getByText('文件 01.txt');
   await advancePoll();
   expect(vi.mocked(listFiles).mock.lastCall?.[1]).toBe('"v1"');
-  expect(screen.getByText('文件 01.txt')).toBe(first);
+  expect(browse().getByText('文件 01.txt')).toBe(first);
   expect(getDiskInfo).toHaveBeenCalledTimes(1);
   listSource.mockResolvedValue({ ...makeData(), etag: '"v1"' });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '刷新' })); });
@@ -642,7 +645,7 @@ it('does not accept validators from aborted file-list responses', async () => {
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '取消' })); });
   await advancePoll();
   expect(vi.mocked(listFiles).mock.lastCall?.[1]).toBe('"v1"');
-  expect(screen.getByText('文件 01.txt')).toBeTruthy();
+  expect(browse().getByText('文件 01.txt')).toBeTruthy();
 });
 
 it('invalidates the validator after deletion even if the immediate resync fails', async () => {
@@ -651,26 +654,26 @@ it('invalidates the validator after deletion even if the immediate resync fails'
   listSource.mockRejectedValueOnce(new Error('resync failed'));
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除 文件 01.txt' })); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 文件 01.txt' })); });
-  expect(screen.queryByText('文件 01.txt')).toBeNull();
+  expect(browse().queryByText('文件 01.txt')).toBeNull();
   listSource.mockResolvedValue({ ...makeData(), files: makeData().files.slice(1), etag: '"v2"' });
   await advancePoll();
   expect(vi.mocked(listFiles).mock.lastCall?.[1]).toBeUndefined();
-  expect(screen.queryByText('文件 01.txt')).toBeNull();
+  expect(browse().queryByText('文件 01.txt')).toBeNull();
 });
 
 it('refreshes disk state on its own interval while unchanged lists return 304', async () => {
   listSource.mockResolvedValueOnce({ ...makeData(), etag: '"v1"' }).mockResolvedValue({ notModified: true, etag: '"v1"' });
   await openPollingPage();
-  const first = screen.getByText('文件 01.txt');
+  const first = browse().getByText('文件 01.txt');
   vi.mocked(getDiskInfo).mockRejectedValueOnce(new Error('disk offline'));
   await advancePoll(DISK_REFRESH_INTERVAL_MS);
-  expect(screen.getByText(/自动更新暂不可用/)).toBeTruthy();
+  expect(browse().getByText(/自动更新暂不可用/)).toBeTruthy();
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('90');
   vi.mocked(getDiskInfo).mockResolvedValue({ ...makeData(), disk_pct: 42 });
   await advancePoll(DISK_REFRESH_INTERVAL_MS);
-  expect(screen.queryByText(/自动更新暂不可用/)).toBeNull();
+  expect(browse().queryByText(/自动更新暂不可用/)).toBeNull();
   expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('42');
-  expect(screen.getByText('文件 01.txt')).toBe(first);
+  expect(browse().getByText('文件 01.txt')).toBe(first);
   expect(vi.mocked(listFiles).mock.lastCall?.[1]).toBe('"v1"');
 });
 
@@ -685,8 +688,8 @@ it('cancels disk polling during preview and rejects its stale response', async (
   await act(async () => { finish({ ...makeData(), disk_pct: 42 }); });
   await advancePoll(DISK_REFRESH_INTERVAL_MS * 2);
   expect(getDiskInfo).toHaveBeenCalledTimes(2);
-  expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('90');
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '关闭' })); });
+  expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('90');
   await advancePoll(DISK_REFRESH_INTERVAL_MS);
   expect(getDiskInfo).toHaveBeenCalledTimes(3);
 });
@@ -699,26 +702,26 @@ for (const results of [
   it('keeps a single file when its batch response does not confirm deletion: ' + JSON.stringify(results), async () => {
     vi.mocked(deleteSelection).mockResolvedValueOnce({ results });
     openPage();
-    await screen.findByText('文件 01.txt');
+    await browse().findByText('文件 01.txt');
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除 文件 01.txt' })); });
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 文件 01.txt' })); });
     const alert = await screen.findByRole('alert');
     expect(alert.textContent).toContain('删除');
     expect(alert.textContent).not.toContain('private fallback');
-    expect(screen.getByText('文件 01.txt')).toBeTruthy();
-    expect(screen.queryByText('已删除 文件 01.txt')).toBeNull();
+    expect(browse().getByText('文件 01.txt')).toBeTruthy();
+    expect(browse().queryByText('已删除 文件 01.txt')).toBeNull();
     expect(deleteSelection).toHaveBeenCalledWith([{ path: '文件 01.txt', folder: false, delete_version: deleteVersion }], expect.any(AbortSignal));
     expect(listFiles).toHaveBeenCalledTimes(1);
   });
 }
 
 it('keeps successful single-deletion feedback when the background resync fails', async () => {
-  openPage(); await screen.findByText('文件 01.txt');
+  openPage(); await browse().findByText('文件 01.txt');
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除 文件 01.txt' })); });
   listSource.mockRejectedValueOnce(new Error('resync unavailable'));
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 文件 01.txt' })); });
   expect(screen.queryByRole('checkbox', { name: '选择 文件 01.txt' })).toBeNull();
   expect(screen.queryByRole('alert')).toBeNull();
-  expect(screen.getByText(/自动更新暂不可用/)).toBeTruthy();
-  expect(screen.getByText(/文件 01.txt 已删除|已删除.*文件 01.txt/)).toBeTruthy();
+  expect(browse().getByText(/自动更新暂不可用/)).toBeTruthy();
+  expect(browse().getByText(/文件 01.txt 已删除|已删除.*文件 01.txt/)).toBeTruthy();
 });

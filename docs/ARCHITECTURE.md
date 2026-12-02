@@ -60,7 +60,9 @@ See [Transfer and APIs](TRANSFER.md) for wire formats, limits, and recovery rule
 
 ## Frontend State
 
-`SpreadsheetPreview` loads on demand inside the existing preview dialog, renders paginated value grids, and stores cell changes in the existing editor draft provider. XLSX parsing and serialization run outside mutation locks with instance-local admission; publication acquires `FileService.mu` then `listingMu` and rechecks the source version before replacement. Protocol and limits are documented in the transfer guide.
+The file workspace loads Explorer branches on expansion through the paginated browser API. Only the active file tab mounts a preview. The draft provider indexes drafts by full file path and retains their original versions and save attempts through tab switches and authentication expiry. The workspace blocks navigation away from the Files page while a draft or save is pending.
+
+`SpreadsheetPreview` loads on demand in a file tab and renders paginated value grids. XLSX parsing and serialization run outside mutation locks with instance-local admission. Publication acquires `FileService.mu` then `listingMu` and rechecks the source version before replacement. Protocol and limits are documented in the transfer guide.
 
 `SpreadsheetGrid` memoizes rows/cells and indexes changes by row and address. `MediaPreview` owns cancellable diagnostic probes and resets viewer state for each retry. Text and spreadsheet drafts retain immutable save attempts; both share receipt storage and publication coordination while keeping their own preview-loading UI.
 

@@ -1,37 +1,47 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBlocker } from 'react-router';
 import { useEditorDraft } from '@/contexts/EditorDraftContext';
 import { createTextSaveAttempt, downloadFileUrl, getFilePreview, getTextSaveStatus, previewFileUrl, saveTextOperation, type FilePreviewInfo, type TextSaveAttempt, type TextSaveResult } from '@/services/files';
 import { isAxiosError } from 'axios';
 import { apiErrorDescriptor, getErrorBody } from '@/services/errors';
 import { message, translateMessage, type Message } from '@/i18n/messages';
 import { Button } from './ui/button';
-import { PreviewDialog } from './PreviewDialog';
+import { PreviewSurface } from './PreviewDialog';
 import { MediaPreview } from './MediaPreview';
 import { ConfirmPanel } from './ConfirmActions';
 import { RefreshButton } from './RefreshButton';
 import { StatusMessage } from './StatusMessage';
 import { DraftRecovery } from './DraftRecovery';
 import './FilePreview.css';
-import { lazy, Suspense } from 'react';
 
 const SpreadsheetPreview = lazy(() => import('./SpreadsheetPreview'));
 
-export function FilePreview({ name, onClose, onSaved }: { name: string; onClose: () => void; onSaved?: () => void }) {
-  const { t } = useTranslation();
-  return name.toLowerCase().endsWith('.xlsx')
-    ? <Suspense fallback={<PreviewDialog title={name} downloadUrl={downloadFileUrl(name)} onClose={onClose}><StatusMessage tone="loading">{t('preview.loading')}</StatusMessage></PreviewDialog>}><SpreadsheetPreview name={name} onClose={onClose} onSaved={onSaved} /></Suspense>
-    : <TextMediaPreview name={name} onClose={onClose} onSaved={onSaved} />;
+export interface FilePreviewProps {
+  name: string;
+  onClose: () => void;
+  onSaved?: () => void;
+  inline?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }
 
-function TextMediaPreview({ name, onClose, onSaved }: { name: string; onClose: () => void; onSaved?: () => void }) {
+export function FilePreview(props: FilePreviewProps) {
+  const { t } = useTranslation();
+  const { name, onClose, inline } = props;
+  return name.toLowerCase().endsWith('.xlsx')
+    ? <Suspense fallback={<PreviewSurface inline={inline} title={name} downloadUrl={downloadFileUrl(name)} onClose={onClose}><StatusMessage tone="loading">{t('preview.loading')}</StatusMessage></PreviewSurface>}><SpreadsheetPreview {...props} /></Suspense>
+    : <TextMediaPreview {...props} />;
+}
+
+function TextMediaPreview({ name, onClose, onSaved, inline, onBusyChange }: FilePreviewProps) {
   const { t } = useTranslation();
   const preserved = useEditorDraft();
-  const [restored] = useState(() => preserved.draft?.name === name && preserved.draft.kind !== 'spreadsheet' ? preserved.draft : null);
+  const [restored] = useState(() => {
+    const draft = preserved.drafts.get(name);
+    return draft?.kind === 'spreadsheet' ? undefined : draft;
+  });
   const [info, setInfo] = useState<FilePreviewInfo | null>(() => restored?.info ?? null);
   const [error, setError] = useState<Message>('');
-  const [editing, setEditing] = useState(() => restored !== null);
+  const [editing, setEditing] = useState(() => !!restored);
   const [draft, setDraft] = useState(() => restored?.text ?? '');
   const [saving, setSaving] = useState(false);
   const [reloading, setReloading] = useState(false);
@@ -48,14 +58,8 @@ function TextMediaPreview({ name, onClose, onSaved }: { name: string; onClose: (
   const reloadRequest = useRef<AbortController | null>(null);
   const dirty = editing && (draft !== info?.text || !!operation);
   const draftBytes = new TextEncoder().encode(draft).length;
-  const blocker = useBlocker(dirty || saving);
-  const navigationBlocked = blocker.state === 'blocked';
-  const hasPendingAction = navigationBlocked || pendingAction !== null;
-
-  useEffect(() => {
-    // If a pending save succeeds, the blocked navigation no longer loses edits.
-    if (blocker.state === 'blocked' && !dirty && !saving) blocker.proceed();
-  }, [blocker, dirty, saving]);
+  const hasPendingAction = pendingAction !== null;
+  useEffect(() => { onBusyChange?.(saving || reloading); }, [onBusyChange, saving, reloading]);
 
   useEffect(() => {
     if (editing && !hasPendingAction) editor.current?.focus();
@@ -77,17 +81,12 @@ function TextMediaPreview({ name, onClose, onSaved }: { name: string; onClose: (
     else performAction(action);
   }
   function close() {
-    if (navigationBlocked) { blocker.reset(); setPendingAction(null); }
-    else if (pendingAction) setPendingAction(null);
+    if (pendingAction) setPendingAction(null);
     else requestAction('close');
   }
 
   function confirmDiscard() {
-    if (navigationBlocked) {
-      preserved.discard(name);
-      setPendingAction(null);
-      blocker.proceed();
-    } else if (pendingAction) {
+    if (pendingAction) {
       const action = pendingAction;
       setPendingAction(null);
       performAction(action);
@@ -95,7 +94,6 @@ function TextMediaPreview({ name, onClose, onSaved }: { name: string; onClose: (
   }
 
   function keepEditing() {
-    if (navigationBlocked) blocker.reset();
     setPendingAction(null);
   }
 
@@ -178,7 +176,7 @@ function TextMediaPreview({ name, onClose, onSaved }: { name: string; onClose: (
   }, [name, restored, loadAttempt]);
 
   const url = previewFileUrl(name);
-  return <PreviewDialog title={name} downloadUrl={downloadFileUrl(name)} busy={saving || reloading} onClose={close} onKeyDown={event => {
+  return <PreviewSurface inline={inline} title={name} downloadUrl={downloadFileUrl(name)} busy={saving || reloading} onClose={close} onKeyDown={event => {
     if (editing && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
       event.preventDefault(); if (!event.repeat && !event.nativeEvent.isComposing) void save();
     }
@@ -212,5 +210,5 @@ function TextMediaPreview({ name, onClose, onSaved }: { name: string; onClose: (
         </>}
         {info.kind !== 'text' && info.kind !== 'spreadsheet' && <MediaPreview key={url} kind={info.kind} url={url} name={name} />}
       </>}
-  </PreviewDialog>;
+  </PreviewSurface>;
 }

@@ -8,6 +8,8 @@ import { getSpreadsheetPreview, getSpreadsheetSaveStatus, saveSpreadsheetOperati
 import SpreadsheetPreview from './SpreadsheetPreview';
 import { AxiosError } from 'axios';
 import { useState } from 'react';
+import { ConfirmPanel } from './ConfirmActions';
+import { useWorkspaceNavigation } from '@/pages/Files/useFileWorkspace';
 
 vi.mock('@/services/files', async original => ({ ...await original<typeof import('@/services/files')>(), getSpreadsheetPreview: vi.fn(), getSpreadsheetSaveStatus: vi.fn(), saveSpreadsheetOperation: vi.fn() }));
 const fixture = (): Workbook => ({ kind: 'spreadsheet', mime_type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', text: '', version: 'v1', sheets: [
@@ -15,12 +17,23 @@ const fixture = (): Workbook => ({ kind: 'spreadsheet', mime_type: 'application/
   { name: '预算', rows: 1, columns: 1, read_only: false, cells: { A1: { value: 'other', raw: 'other', type: 'text' } } },
 ] });
 
-function openPreview(draft?: EditorDraft) {
+function WorkbookWithNavigation({ onClose }: { onClose: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const navigation = useWorkspaceNavigation(busy);
+  return <>
+    {navigation && <ConfirmPanel message="有尚未保存的修改" disabled={busy} confirmLabel="放弃修改" cancelLabel="继续编辑"
+      onConfirm={navigation.discard} onCancel={navigation.cancel} />}
+    <SpreadsheetPreview inline name="book.xlsx" onClose={onClose} onBusyChange={setBusy} />
+  </>;
+}
+
+function openPreview(draft?: EditorDraft, testNavigation = false) {
   const onClose = vi.fn();
-  const router = createMemoryRouter([{ path: '/files', element: <SpreadsheetPreview name="book.xlsx" onClose={onClose} /> }, { path: '/other', element: <p>other page</p> }], { initialEntries: ['/files'] });
+  const element = testNavigation ? <WorkbookWithNavigation onClose={onClose} /> : <SpreadsheetPreview name="book.xlsx" onClose={onClose} />;
+  const router = createMemoryRouter([{ path: '/files', element }, { path: '/other', element: <p>other page</p> }], { initialEntries: ['/files'] });
   const preview = <RouterProvider router={router} />;
   const view = render(draft
-    ? <EditorDraftContext.Provider value={{ draft, remember: vi.fn(), discard: vi.fn() }}>{preview}</EditorDraftContext.Provider>
+    ? <EditorDraftContext.Provider value={{ drafts: new Map([[draft.name, draft]]), remember: vi.fn(), discard: vi.fn() }}>{preview}</EditorDraftContext.Provider>
     : <EditorDraftProvider>{preview}</EditorDraftProvider>);
   return { router, onClose, ...view };
 }
@@ -180,7 +193,7 @@ it('keeps invalid values and conflicts without losing drafts, and confirms disca
 it('locks formula cells and protects unsaved changes during navigation and saves', async () => {
   let finish!: (value: SpreadsheetSaveResult) => void;
   vi.mocked(saveSpreadsheetOperation).mockImplementation(() => new Promise(resolve => { finish = resolve; }));
-  const { router } = openPreview();
+  const { router } = openPreview(undefined, true);
   fireEvent.click(await screen.findByRole('button', { name: '编辑' }));
   fireEvent.click(screen.getByRole('button', { name: '选择单元格 C1' }));
   expect((screen.getByLabelText('单元格内容') as HTMLTextAreaElement).disabled).toBe(true);

@@ -1,7 +1,47 @@
 .app-select { display: inline-flex; position: relative; max-width: 100%; min-width: 0; vertical-align: middle; }
 .app-select-control { appearance: none; width: 100%; min-width: 0; height: 40px; padding: 0 38px 0 14px; border: 1px solid #80cbc4; border-radius: 50px; background: #fff; color: #00695c; font: inherit; font-size: 14px; cursor: pointer; transition: border-color .2s, background .2s; }
 .app-select-control:hover:not(:disabled) { border-color: #00796b; background: #f3faf8; }
-.app-select-control:focus-visible { outline: 3px solid #00796b; outline-offset: 3px; }
+.app-select-control:focus-visible { outline: 2px solid #00796b; outline-offset: 2px; }
 .app-select-control:disabled { cursor: not-allowed; }
 .app-select[data-disabled] { opacity: .5; }
-.app-select-arrow { position: absolute; right: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #00695c; pointer-events: none; }
+.app-select-arrow { position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%); width: 16px; height: 16px; color: #00695c; pointer-events: none; }
+
+@supports (appearance: base-select) and selector(::picker(select)) {
+  .app-select-control, .app-select-control::picker(select) { appearance: base-select; }
+  .app-select-control { display: inline-flex; align-items: center; padding-inline: 14px 38px; }
+  .app-select-control::picker-icon { display: none; }
+  .app-select-control:open { border-color: #00796b; background: #f3faf8; }
+  .app-select-control:open + .app-select-arrow { transform: translateY(-50%) rotate(180deg); }
+
+  .app-select-control::picker(select) {
+    margin-block: 5px;
+    padding: 4px;
+    max-inline-size: calc(100dvw - 16px);
+    border: 1px solid #a7d8d2;
+    border-radius: 12px;
+    background: #fff;
+    color: #345650;
+    box-shadow: 0 6px 20px #003c5026;
+  }
+  .app-select-control option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    min-block-size: 34px;
+    padding: 6px 10px;
+    border-radius: 7px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .app-select-control option::checkmark { order: 1; flex: none; }
+  .app-select-control option:hover { background: #f3faf8; }
+  .app-select-control option:checked { background: #e0f2f1; color: #005d51; font-weight: 600; }
+  .app-select-control option:focus-visible { outline: 2px solid #00796b; outline-offset: -2px; }
+  .app-select-control option:disabled { opacity: .55; cursor: not-allowed; }
+
+  @media (pointer: coarse) {
+    .app-select-control option { min-block-size: 44px; }
+  }
+}

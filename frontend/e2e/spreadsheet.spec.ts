@@ -26,7 +26,7 @@ test('blocks oversized workbook saves and sends exactly 512 KiB after undo', asy
   await page.goto('/files');
   await page.getByRole('searchbox').fill(name);
   await page.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('tabpanel');
   await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
   const address = dialog.getByLabel('Cell address', { exact: true });
   const input = dialog.getByLabel('Cell content', { exact: true });
@@ -87,7 +87,7 @@ test('English workbook controls fit narrow and landscape screens', async ({ page
   await page.goto('/files');
   await page.getByRole('searchbox').fill(name);
   await page.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('tabpanel');
   await expect(dialog.getByRole('button', { name: 'Select cell A2', exact: true })).toHaveText('Apples');
   await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
   await dialog.getByLabel('Cell content', { exact: true }).fill('A long edited value with <b>literal markup</b> and details to wrap on phones');
@@ -121,7 +121,7 @@ test('uploads, previews, edits and downloads a real multi-sheet XLSX', async ({ 
   await page.getByRole('searchbox').fill(name);
   const trigger = page.getByRole('button', { name: `预览 ${name}`, exact: true });
   await trigger.click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('tabpanel');
   await expect(dialog.getByRole('button', { name: '选择单元格 A2', exact: true })).toHaveText('Apples');
   const grid = dialog.getByRole('region', { name: '工作表内容，可在区域内横向滚动' });
   for (const size of [{ width: 320, height: 640 }, { width: 768, height: 600 }, { width: 1280, height: 800 }, { width: 844, height: 390 }]) {

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useBlocker } from 'react-router';
 import { useEditorDraft } from '@/contexts/EditorDraftContext';
 import { createSaveID, createSpreadsheetSaveAttempt, downloadFileUrl, getSpreadsheetPreview, getSpreadsheetSaveStatus, MAX_SPREADSHEET_SAVE_BODY_BYTES, saveSpreadsheetOperation, type SpreadsheetChange, type SpreadsheetSaveAttempt, type SpreadsheetSaveResult, type SpreadsheetPreview as Workbook } from '@/services/files';
 import { isAxiosError } from 'axios';
@@ -9,7 +8,8 @@ import { message, translateMessage, type Message } from '@/i18n/messages';
 import { Button } from './ui/button';
 import { Select } from './ui/select';
 import { ConfirmPanel } from './ConfirmActions';
-import { PreviewDialog } from './PreviewDialog';
+import { PreviewSurface } from './PreviewDialog';
+import type { FilePreviewProps } from './FilePreview';
 import { StatusMessage } from './StatusMessage';
 import './SpreadsheetPreview.css';
 import { SpreadsheetGrid } from './SpreadsheetGrid';
@@ -35,11 +35,14 @@ function validChange(change: SpreadsheetChange) {
   return true;
 }
 
-export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: string; onClose: () => void; onSaved?: () => void }) {
+export default function SpreadsheetPreview({ name, onClose, onSaved, inline, onBusyChange }: FilePreviewProps) {
   const { t } = useTranslation();
   const id = useId();
   const preserved = useEditorDraft();
-  const [restored] = useState(() => preserved.draft?.name === name && preserved.draft.kind === 'spreadsheet' ? preserved.draft : null);
+  const [restored] = useState(() => {
+    const draft = preserved.drafts.get(name);
+    return draft?.kind === 'spreadsheet' ? draft : undefined;
+  });
   const [book, setBook] = useState<Workbook | null>(() => restored?.info ?? null);
   const [changes, setChanges] = useState<SpreadsheetChange[]>(() => restored?.changes ?? []);
   const [operation, setOperation] = useState<SpreadsheetSaveAttempt | undefined>(() => restored?.operation);
@@ -63,9 +66,7 @@ export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: s
   const focusLocatedCell = useRef(false);
   const focusRequestedEditor = useRef(false);
   const dirty = changes.length > 0;
-  const blocker = useBlocker(dirty || saving);
-  const navigationBlocked = blocker.state === 'blocked';
-  const blocked = navigationBlocked || pending !== null;
+  const blocked = pending !== null;
   const sheet = book?.sheets[sheetIndex];
   const cell = address.trim().toUpperCase();
   const validAddress = coordinate(cell);
@@ -103,9 +104,7 @@ export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: s
     alive.current = true;
     return () => { alive.current = false; request.current?.abort(); };
   }, []);
-  useEffect(() => {
-    if (blocker.state === 'blocked' && !dirty && !saving) blocker.proceed();
-  }, [blocker, dirty, saving]);
+  useEffect(() => { onBusyChange?.(saving); }, [onBusyChange, saving]);
   useEffect(() => { if (editing && !blocked) cellInput.current?.focus(); }, [editing, blocked]);
   useEffect(() => {
     if (focusRequestedEditor.current && editable) { focusRequestedEditor.current = false; focusEditorInput(); }
@@ -176,8 +175,7 @@ export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: s
     if (dirty) setPending(action); else perform(action);
   }
   function close() {
-    if (navigationBlocked) blocker.reset();
-    else if (pending) setPending(null);
+    if (pending) setPending(null);
     else if (loading && !busy.current) onClose();
     else requestAction('close');
   }
@@ -226,16 +224,15 @@ export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: s
     } finally { busy.current = false; if (alive.current) setSaving(false); }
   }
 
-  return <PreviewDialog title={name} downloadUrl={downloadFileUrl(name)} busy={saving} onClose={close} onKeyDown={event => {
+  return <PreviewSurface inline={inline} title={name} downloadUrl={downloadFileUrl(name)} busy={saving} onClose={close} onKeyDown={event => {
     if (editing && (event.ctrlKey || event.metaKey) && !event.altKey && event.key.toLowerCase() === 's') {
       event.preventDefault(); if (!event.repeat && !event.nativeEvent.isComposing) void save();
     }
   }}>
     {blocked && <ConfirmPanel message={t(operation ? 'sheet.discardUnconfirmed' : 'edit.discard')} disabled={saving || loading} confirmLabel={t('edit.discardConfirm')} cancelLabel={t('edit.keepEditing')}
-      onCancel={() => { if (navigationBlocked) blocker.reset(); setPending(null); }}
+      onCancel={() => setPending(null)}
       onConfirm={() => {
-        if (navigationBlocked) { preserved.discard(name); blocker.proceed(); }
-        else if (pending) { const action = pending; setPending(null); perform(action); }
+        if (pending) { const action = pending; setPending(null); perform(action); }
       }} />}
     {error && <StatusMessage tone="error">{translateMessage(error)}</StatusMessage>}
     {saved && <StatusMessage tone="success">{t('edit.saved')}</StatusMessage>}
@@ -320,5 +317,5 @@ export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: s
         })}</ul>
       </section>}
     </div>}
-  </PreviewDialog>;
+  </PreviewSurface>;
 }

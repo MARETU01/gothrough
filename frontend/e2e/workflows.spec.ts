@@ -60,6 +60,15 @@ test('navigation works with touch widths, keyboard dismissal, and English text',
     if (width <= 768) {
       await toggle.click();
       await expect(page.locator('.navigation a[href="/files"]')).toBeVisible();
+      const language = page.getByRole('combobox', { name: '界面语言' });
+      if (width === 320 && await language.evaluate(element => getComputedStyle(element).appearance === 'base-select')) {
+        await language.click();
+        await expect.poll(() => language.evaluate(element => element.matches(':open'))).toBe(true);
+        await page.keyboard.press('Escape');
+        await expect.poll(() => language.evaluate(element => element.matches(':open'))).toBe(false);
+        await expect(language).toBeFocused();
+        await expect(page.locator('.navigation a[href="/files"]')).toBeVisible();
+      }
       await page.keyboard.press('Escape');
       await expect(toggle).toBeFocused();
       await expect(page.locator('.navigation a[href="/files"]')).toBeHidden();
@@ -98,7 +107,7 @@ test('uploads, previews, edits, and downloads a file, then publishes clipboard t
     for (const width of [320, 600, 768, 1024, 1025, 1280]) {
       await page.setViewportSize({ width, height: 844 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-      expect(await row.evaluate(element => getComputedStyle(element).display)).toBe(width <= 1024 ? 'grid' : 'table-row');
+      expect(await row.evaluate(element => getComputedStyle(element).display)).toBe(width === 1280 ? 'table-row' : 'grid');
       for (const action of await row.locator('[data-slot="button"]').all()) {
         if (!(await action.isVisible())) continue;
         const bounds = await action.boundingBox();
@@ -121,7 +130,7 @@ test('uploads, previews, edits, and downloads a file, then publishes clipboard t
   await downloadButton.scrollIntoViewIfNeeded();
   await expect(downloadButton).toBeInViewport();
   await row.getByRole('button', { name: `预览 ${name}`, exact: true }).click();
-  const dialog = page.getByRole('dialog');
+  const dialog = page.getByRole('tabpanel');
   await expect(dialog.getByText('original text', { exact: true })).toBeVisible();
   await dialog.getByRole('button', { name: '编辑', exact: true }).click();
   await dialog.getByLabel('文件内容').fill('edited text');
@@ -313,6 +322,59 @@ test('cleans an upload even when its initialization response arrives after logou
     expect((await response).status()).toBe(200);
     await expect(page.getByLabel('访问口令', { exact: true })).toBeVisible();
   } finally { release(); }
+});
+
+test('opens files from the explorer and keeps independent drafts across tabs', async ({ page }, testInfo) => {
+  const directory = `workspace-${testInfo.project.name}-${Date.now()}`;
+  const first = directory + '/first.txt';
+  const second = directory + '/second.txt';
+  for (const relative_path of [first, second]) {
+    const init = await page.request.post('/api/upload/init', { data: { filename: relative_path.split('/').at(-1), relative_path, total_size: 0 } });
+    expect(init.ok()).toBe(true);
+    const { session_id } = await init.json();
+    expect((await page.request.post('/api/upload/complete', { data: { session_id } })).ok()).toBe(true);
+  }
+  await navigate(page, '/files');
+  const explorer = page.getByRole('navigation', { name: '资源管理器' });
+  const toggle = page.getByRole('button', { name: '资源管理器', exact: true });
+  const folder = explorer.getByRole('button', { name: '展开文件夹 ' + directory, exact: true });
+  await expect(page.getByRole('tab', { name: '文件列表', exact: true })).toBeVisible();
+  if (await toggle.isVisible()) await toggle.click();
+  await folder.click();
+  await explorer.getByRole('button', { name: '在标签中打开 ' + first, exact: true }).click();
+  const firstPanel = page.getByRole('tabpanel', { name: first });
+  await firstPanel.getByRole('button', { name: '编辑', exact: true }).click();
+  await firstPanel.getByLabel('文件内容').fill('first draft');
+
+  if (await toggle.isVisible()) await toggle.click();
+  await explorer.getByRole('button', { name: '在标签中打开 ' + second, exact: true }).click();
+  const secondPanel = page.getByRole('tabpanel', { name: second });
+  await secondPanel.getByRole('button', { name: '编辑', exact: true }).click();
+  await secondPanel.getByLabel('文件内容').fill('second draft');
+  const firstTab = page.getByRole('tab', { name: first, exact: true });
+  const secondTab = page.getByRole('tab', { name: second, exact: true });
+  await secondTab.focus();
+  await page.keyboard.press('ArrowLeft');
+  await expect(firstTab).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(firstPanel.getByLabel('文件内容')).toHaveValue('first draft');
+  await expect(page.getByRole('tab')).toHaveCount(3);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await page.getByRole('button', { name: '关闭标签 ' + second, exact: true }).click();
+  await page.getByRole('button', { name: '继续编辑' }).click();
+  await secondTab.click();
+  await expect(secondPanel.getByLabel('文件内容')).toHaveValue('second draft');
+  await page.getByRole('button', { name: '关闭标签 ' + second, exact: true }).click();
+  await page.getByRole('button', { name: '放弃修改' }).click();
+  await expect(secondTab).toHaveCount(0);
+  await expect(firstPanel.getByLabel('文件内容')).toHaveValue('first draft');
+  await page.getByRole('tab', { name: '文件列表', exact: true }).click();
+  await navigate(page, '/clipboard');
+  await expect(page.getByRole('button', { name: '放弃修改' })).toBeVisible();
+  await page.getByRole('button', { name: '继续编辑' }).click();
+  await firstTab.click();
+  await expect(firstPanel.getByLabel('文件内容')).toHaveValue('first draft');
 });
 
 test('browses server-side directory pages and searches full paths', { tag: '@desktop-only' }, async ({ page }, testInfo) => {
