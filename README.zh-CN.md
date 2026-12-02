@@ -26,7 +26,11 @@ GoThrough 是一个可自托管的文件传输工具和共享剪贴板。把它�
 启动 Docker 后，用已发布的镜像运行 GoThrough。
 
 ```sh
-docker run -d --name gothrough --stop-timeout 40 -p 9815:9815 --mount type=volume,source=gothrough-data,target=/data maretu01/gothrough:latest
+docker run -d \
+  --name gothrough \
+  -p 9815:9815 \
+  -v gothrough-data:/data \
+  maretu01/gothrough:latest
 ```
 
 启动后打开 <http://localhost:9815>。上传文件和剪贴板历史保存在 `gothrough-data` 卷中。Compose、端口和 HTTPS 的配置见 [Docker 部署指南](docs/DOCKER.zh-CN.md)。Windows 下请在 PowerShell 中执行这条命令。

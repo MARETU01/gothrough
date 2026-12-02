@@ -26,7 +26,11 @@ GoThrough is a self-hosted file transfer tool and shared clipboard. Run it on yo
 With Docker running, start GoThrough from the published image.
 
 ```sh
-docker run -d --name gothrough --stop-timeout 40 -p 9815:9815 --mount type=volume,source=gothrough-data,target=/data maretu01/gothrough:latest
+docker run -d \
+  --name gothrough \
+  -p 9815:9815 \
+  -v gothrough-data:/data \
+  maretu01/gothrough:latest
 ```
 
 Open <http://localhost:9815>. The `gothrough-data` volume stores uploaded files and clipboard history. See the [Docker guide](docs/DOCKER.md) for Compose, configuration, and HTTPS. On Windows, run the command in PowerShell.
