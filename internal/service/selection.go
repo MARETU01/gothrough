@@ -15,20 +15,31 @@ const MaxSelectionEntries = 100
 
 var (
 	ErrSelection        = errors.New("文件选择无效")
-	ErrSelectionChanged = errors.New("文件或文件夹类型已变化，请刷新后重试")
+	ErrSelectionChanged = errors.New("删除选择中的文件或文件夹已变化，请刷新后重新选择并确认")
 	ErrFolderBusy       = errors.New("文件夹内有未完成上传，请完成或取消后重试")
 	ErrPathDeleting     = errors.New("文件夹正在删除，请稍后重试")
 	ErrDeletionBusy     = errors.New("文件夹删除任务已满，请稍后重试")
 )
 
 type SelectionEntry struct {
-	Path   string `json:"path"`
-	Folder bool   `json:"folder"`
+	Path          string        `json:"path"`
+	Folder        bool          `json:"folder"`
+	DeleteVersion DeleteVersion `json:"delete_version,omitempty"`
 }
 
 type DeletionResult struct {
 	Path string
 	Err  error
+}
+
+type guardedDeletion struct {
+	path   string
+	failed bool
+}
+
+type deletionReservation struct {
+	path string
+	info os.FileInfo
 }
 
 // Validate all lexical paths before any mutation. Selection paths are literal,
@@ -82,25 +93,63 @@ func (s *FileService) DeleteSelection(ctx context.Context, entries []SelectionEn
 		return strings.Count(entries[order[i]].Path, "/") > strings.Count(entries[order[j]].Path, "/")
 	})
 	results := make([]DeletionResult, len(entries))
-	for _, index := range order {
+	for position, index := range order {
 		entry := entries[index]
-		results[index] = DeletionResult{Path: entry.Path, Err: s.deleteSelected(ctx, entry)}
+		var guarded []guardedDeletion
+		if entry.Folder {
+			for _, child := range order[:position] {
+				if entries[child].DeleteVersion != "" {
+					failure := results[child].Err
+					guarded = append(guarded, guardedDeletion{entries[child].Path, failure != nil && !errors.Is(failure, os.ErrNotExist)})
+				}
+			}
+		}
+		results[index] = DeletionResult{Path: entry.Path, Err: s.deleteSelected(ctx, entry, guarded...)}
 	}
 	return results, nil
 }
 
 // Called with mu held; paths use the same conservative case policy as uploads.
 func (s *FileService) deletionOverlaps(name string) bool {
+	if len(s.deleting) == 0 {
+		return false
+	}
+	name = filepath.ToSlash(name)
 	key := nameKey(filepath.ToSlash(name))
 	for reserved := range s.deleting {
 		if key == reserved || strings.HasPrefix(key, reserved+"/") || strings.HasPrefix(reserved, key+"/") {
 			return true
 		}
 	}
+	root, err := s.openUploadRoot()
+	if err != nil {
+		return true
+	}
+	defer root.Close()
+	depth := strings.Count(name, "/") + 1
+	for _, reserved := range s.deleting {
+		reservedDepth := strings.Count(reserved.path, "/") + 1
+		if depth >= reservedDepth {
+			if info, err := root.Stat(selectionAncestor(name, reservedDepth)); err == nil && os.SameFile(info, reserved.info) {
+				return true
+			}
+			continue
+		}
+		if candidate, err := root.Stat(name); err == nil && candidate.IsDir() {
+			if ancestor, err := root.Stat(selectionAncestor(reserved.path, depth)); err == nil && os.SameFile(candidate, ancestor) {
+				return true
+			}
+		}
+	}
 	return false
 }
 
-func (s *FileService) deleteSelected(ctx context.Context, entry SelectionEntry) error {
+// The caller has checked that the path has at least depth components.
+func selectionAncestor(name string, depth int) string {
+	return strings.Join(strings.SplitN(name, "/", depth+1)[:depth], "/")
+}
+
+func (s *FileService) deleteSelected(ctx context.Context, entry SelectionEntry, guarded ...guardedDeletion) error {
 	s.mu.Lock()
 	held := true
 	reserved := ""
@@ -119,7 +168,7 @@ func (s *FileService) deleteSelected(ctx context.Context, entry SelectionEntry) 
 	if s.deletionOverlaps(entry.Path) {
 		return ErrPathDeleting
 	}
-	root, err := os.OpenRoot(s.uploadDir)
+	root, err := s.openUploadRoot()
 	if err != nil {
 		return err
 	}
@@ -131,23 +180,48 @@ func (s *FileService) deleteSelected(ctx context.Context, entry SelectionEntry) 
 	if info.IsDir() != entry.Folder {
 		return ErrSelectionChanged
 	}
+	if entry.DeleteVersion != "" {
+		observedID := observedDeleteIdentity(root, entry.Path, info)
+		s.listingMu.Lock()
+		current := s.deleteVersion(s.deleteRevisions, entry.Path, entry.Folder, info.Size(), info.ModTime(), observedID)
+		s.listingMu.Unlock()
+		if observedID == [2]uint64{} || current != entry.DeleteVersion {
+			return ErrSelectionChanged
+		}
+	}
 	if entry.Folder {
 		key := nameKey(entry.Path)
-		for reserved := range s.names {
+		depth := strings.Count(entry.Path, "/") + 1
+		checked := make(map[string]bool)
+		for _, session := range s.sessions {
+			name := session.info.FinalFilename // mutations hold s.mu
+			reserved := nameKey(name)
 			if reserved == key || strings.HasPrefix(reserved, key+"/") {
 				return ErrFolderBusy
+			}
+			if strings.Count(name, "/") >= depth {
+				ancestor := selectionAncestor(name, depth)
+				if !checked[ancestor] {
+					checked[ancestor] = true
+					if parent, err := root.Stat(ancestor); err == nil && os.SameFile(parent, info) {
+						return ErrFolderBusy
+					}
+				}
 			}
 		}
 		if len(s.deleting) >= MaxConcurrentFolderDeletions {
 			return ErrDeletionBusy
 		}
-		folder, err := root.OpenRoot(entry.Path)
+		if err := checkGuardedDescendants(ctx, root, entry.Path, info, guarded); err != nil {
+			return err
+		}
+		folder, err := openMatchingDirectory(root, entry.Path, info)
 		if err != nil {
 			return err
 		}
 		defer folder.Close()
 		reserved = key
-		s.deleting[reserved] = true
+		s.deleting[reserved] = deletionReservation{path: entry.Path, info: info}
 		s.mu.Unlock()
 		held = false
 		// Preflight special entries before removing any content. External changes
@@ -166,7 +240,7 @@ func (s *FileService) deleteSelected(ctx context.Context, entry SelectionEntry) 
 		})
 		if err == nil {
 			defer s.invalidateFiles() // also invalidate if a recursive deletion only partly succeeds
-			err = removeSelectedContents(ctx, folder)
+			err = s.removeSelectedContents(ctx, folder, entry.Path)
 		}
 		closeErr := folder.Close()
 		s.mu.Lock()
@@ -193,6 +267,7 @@ func (s *FileService) deleteSelected(ctx context.Context, entry SelectionEntry) 
 	if err := root.Remove(entry.Path); err != nil {
 		return err
 	}
+	s.forgetDeleteRevision(entry.Path)
 	if entry.Folder {
 		key := directoryKey(entry.Path)
 		for owned := range s.createdDirs {
@@ -206,7 +281,61 @@ func (s *FileService) deleteSelected(ctx context.Context, entry SelectionEntry) 
 	return nil
 }
 
-func removeSelectedContents(ctx context.Context, root *os.Root) error {
+// Resolve ancestors by filesystem identity, including aliases on volumes with
+// case folding, before reserving the recursive deletion.
+func checkGuardedDescendants(ctx context.Context, root *os.Root, name string, folder os.FileInfo, guarded []guardedDeletion) error {
+	depth := strings.Count(name, "/") + 1
+	for _, child := range guarded {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		parts := strings.SplitN(child.path, "/", depth+1)
+		if len(parts) <= depth {
+			continue
+		}
+		ancestor := strings.Join(parts[:depth], "/")
+		if ancestor != name {
+			info, err := selectionInfo(root, ancestor)
+			if errors.Is(err, os.ErrNotExist) || errors.Is(err, ErrFileInaccessible) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			if !os.SameFile(folder, info) {
+				continue
+			}
+		}
+		if child.failed {
+			return ErrSelectionChanged
+		}
+		if _, err := root.Lstat(child.path); !errors.Is(err, os.ErrNotExist) {
+			if err != nil {
+				return err
+			}
+			return ErrSelectionChanged
+		}
+	}
+	return nil
+}
+
+func openMatchingDirectory(root *os.Root, name string, expected os.FileInfo) (*os.Root, error) {
+	child, err := root.OpenRoot(name + "/.")
+	if err != nil {
+		return nil, err
+	}
+	info, err := child.Stat(".")
+	if err == nil && os.SameFile(info, expected) {
+		return child, nil
+	}
+	child.Close()
+	if err != nil {
+		return nil, err
+	}
+	return nil, ErrSelectionChanged
+}
+
+func (s *FileService) removeSelectedContents(ctx context.Context, root *os.Root, dir string) error {
 	entries, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		return err
@@ -219,12 +348,13 @@ func removeSelectedContents(ctx context.Context, root *os.Root) error {
 		if err != nil {
 			return err
 		}
+		name := path.Join(dir, entry.Name())
 		if info.IsDir() {
-			child, err := root.OpenRoot(entry.Name())
+			child, err := openMatchingDirectory(root, entry.Name(), info)
 			if err != nil {
 				return err
 			}
-			err = removeSelectedContents(ctx, child)
+			err = s.removeSelectedContents(ctx, child, name)
 			closeErr := child.Close()
 			if err != nil {
 				return err
@@ -245,6 +375,7 @@ func removeSelectedContents(ctx context.Context, root *os.Root) error {
 		if err := root.Remove(entry.Name()); err != nil {
 			return err
 		}
+		s.forgetDeleteRevision(name)
 	}
 	return nil
 }

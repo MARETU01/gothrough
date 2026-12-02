@@ -23,7 +23,7 @@ func (s *FileService) OpenFolder(name string) (*FolderArchive, error) {
 	if rel == "" {
 		return nil, ErrFileInaccessible
 	}
-	root, err := os.OpenRoot(s.uploadDir)
+	root, err := s.openUploadRoot()
 	if err != nil {
 		return nil, err
 	}
@@ -37,7 +37,7 @@ func (s *FileService) OpenFolder(name string) (*FolderArchive, error) {
 			return nil, ErrFileInaccessible
 		}
 	}
-	folder, err := root.OpenRoot(rel)
+	folder, err := root.OpenRoot(rel + "/.")
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrFileInaccessible, err)
 	}
@@ -85,16 +85,12 @@ func (a *FolderArchive) writeZIP(ctx context.Context, archive *zip.Writer) error
 		if !info.Mode().IsRegular() {
 			return nil
 		}
-		file, err := a.root.Open(name)
+		file, opened, err := openRegularFile(a.root, name)
 		if err != nil {
 			return err
 		}
 		defer file.Close() // callback returns before the next file is opened
-		opened, err := file.Stat()
-		if err != nil {
-			return err
-		}
-		if !opened.Mode().IsRegular() || !os.SameFile(info, opened) {
+		if !os.SameFile(info, opened) {
 			return fmt.Errorf("archive entry changed during download")
 		}
 		header, err := zip.FileInfoHeader(opened)

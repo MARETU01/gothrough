@@ -29,7 +29,7 @@ func TestLoginRejectsInvalidJSONBeforeCreatingSession(t *testing.T) {
 				t.Fatalf("invalid JSON created session: %d %s", res.Code, res.Body.String())
 			}
 			valid := authRequest(r, "POST", "/login", `{"password":"test-password"}`+" \n", nil, "", false)
-			if valid.Code != 200 || len(valid.Result().Cookies()) != 1 {
+			if valid.Code != 200 || len(valid.Result().Cookies()) != 2 {
 				t.Fatalf("valid login: %d %s", valid.Code, valid.Body.String())
 			}
 		})

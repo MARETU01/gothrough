@@ -152,7 +152,7 @@ func TestSpreadsheetArchiveAdmissionAndReservations(t *testing.T) {
 	}
 	second()
 	s.mu.Lock()
-	s.deleting[nameKey("book.xlsx")] = true
+	s.deleting[nameKey("book.xlsx")] = deletionReservation{path: "book.xlsx"}
 	s.mu.Unlock()
 	if err := s.replaceSpreadsheet(context.Background(), "book.xlsx", TextVersion(before), before); !errors.Is(err, ErrPathDeleting) {
 		t.Fatalf("reservation ignored: %v", err)

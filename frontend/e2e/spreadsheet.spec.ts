@@ -1,6 +1,79 @@
 import { expect, test } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
+test('blocks oversized workbook saves and sends exactly 512 KiB after undo', async ({ page }, testInfo) => {
+  test.setTimeout(60_000);
+  await page.addInitScript(() => localStorage.setItem('gothrough.language', 'en'));
+  const original = await readFile(new URL('./fixtures/basic.xlsx', import.meta.url));
+  const name = `workbook-save-limit-${testInfo.project.name}-${Date.now()}.xlsx`;
+  expect((await page.request.post('/api/auth/login', { data: { password: 'e2e-only-password' } })).ok()).toBe(true);
+  const initialized = await page.request.post('/api/upload/init', { data: { filename: name, total_size: original.length } });
+  expect(initialized.ok()).toBe(true);
+  const { session_id } = await initialized.json();
+  expect((await page.request.post('/api/upload/chunk', { params: { session_id, chunk_index: 0 }, headers: { 'Content-Type': 'application/octet-stream' }, data: original })).ok()).toBe(true);
+  expect((await page.request.post('/api/upload/complete', { data: { session_id } })).ok()).toBe(true);
+  const preview = await page.request.get('/api/files/' + encodeURIComponent(name) + '?preview=info');
+  expect(preview.ok()).toBe(true);
+  const { version } = await preview.json();
+
+  const endpoint = '/api/spreadsheets/' + encodeURIComponent(name);
+  const writes: Buffer[] = [];
+  page.on('request', request => {
+    if (request.method() === 'PUT' && new URL(request.url()).pathname === endpoint) {
+      writes.push(request.postDataBuffer() ?? Buffer.alloc(0));
+    }
+  });
+  await page.goto('/files');
+  await page.getByRole('searchbox').fill(name);
+  await page.getByRole('button', { name: `Preview ${name}`, exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
+  const address = dialog.getByLabel('Cell address', { exact: true });
+  const input = dialog.getByLabel('Cell content', { exact: true });
+  const save = dialog.getByRole('button', { name: 'Save', exact: true });
+  const escaped = '中😀\\\n';
+  const value = escaped + '"'.repeat(16 * 1024 - Buffer.byteLength(escaped));
+  const changes = Array.from({ length: 15 }, (_, index) => ({
+    sheet: 'Sheet1', cell: 'A' + (40 + index), type: 'text', value,
+  }));
+  for (const change of changes) {
+    await address.fill(change.cell);
+    await input.fill(change.value);
+  }
+
+  const last = { sheet: 'Sheet1', cell: 'A55', type: 'text', value: '' };
+  const limit = 512 * 1024;
+  const remaining = limit - Buffer.byteLength(JSON.stringify({
+    operation_id: '00000000-0000-4000-8000-000000000000', version, changes: [...changes, last],
+  }));
+  const exact = '"'.repeat(Math.floor(remaining / 2)) + 'x'.repeat(remaining % 2);
+  await address.fill(last.cell);
+  await input.fill(exact + 'x');
+  const warning = dialog.getByText(/The save request exceeds 512 KiB/);
+  await expect(warning).toBeVisible();
+  await expect(save).toBeDisabled();
+  await input.press('Control+s');
+  await expect(input).toHaveValue(exact + 'x');
+  expect(writes).toHaveLength(0);
+
+  await dialog.getByRole('button', { name: 'Undo change to Sheet1!A55' }).click();
+  await expect(warning).toHaveCount(0);
+  await expect(save).toBeEnabled();
+  await input.fill(exact);
+  await save.click();
+  await expect(dialog.getByText('File saved', { exact: true })).toBeVisible();
+  expect(writes).toHaveLength(1);
+  expect(writes[0].byteLength).toBe(limit);
+  expect(JSON.parse(writes[0].toString('utf8')).changes).toEqual([...changes, { ...last, value: exact }]);
+
+  // Direct clients still encounter the original server limit.
+  const rejected = await page.request.put(endpoint, {
+    headers: { 'Content-Type': 'application/json' }, data: Buffer.concat([writes[0], Buffer.from(' ')]),
+  });
+  expect(rejected.status()).toBe(413);
+  expect((await rejected.json()).code).toBe('REQUEST_TOO_LARGE');
+});
+
 test('English workbook controls fit narrow and landscape screens', async ({ page }, testInfo) => {
   await page.addInitScript(() => localStorage.setItem('gothrough.language', 'en'));
   const original = await readFile(new URL('./fixtures/basic.xlsx', import.meta.url));

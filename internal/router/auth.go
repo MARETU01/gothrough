@@ -1,6 +1,7 @@
 package router
 
 import (
+	"context"
 	"crypto/rand"
 	"crypto/sha256"
 	"crypto/subtle"
@@ -17,7 +18,13 @@ import (
 )
 
 const accessCookie = "gothrough_session"
+const uploadOwnerCookie = "gothrough_upload_owner"
+const uploadOwnerContext = "gothrough.upload_owner"
 const sessionLifetime = 12 * time.Hour
+
+// Allow logout and reauthentication through the maximum idle-upload lifetime.
+const uploadOwnerLifetime = 37 * time.Hour
+const maxBrowserOwners = 8192
 const maxLoginSources = 4096
 const loginSourceLifetime = 2 * time.Minute
 
@@ -26,19 +33,33 @@ type loginBucket struct {
 	refilled time.Time
 }
 
+type browserOwner struct {
+	id, token string
+	expires   time.Time
+	ctx       context.Context
+	cancel    context.CancelFunc
+}
+
+type accessSession struct {
+	expires time.Time
+	owner   *browserOwner
+}
+
 // Sessions are private to this process. Restarting or changing the password
 // revokes them all; logout revokes the individual token immediately.
 type accessAuth struct {
 	enabled  bool
 	password [32]byte
 	mu       sync.Mutex
-	sessions map[string]time.Time
+	sessions map[string]accessSession
+	owners   map[string]*browserOwner
 	sources  map[string]loginBucket
 	logins   chan struct{}
 }
 
 func newAccessAuth(password string) *accessAuth {
-	return &accessAuth{enabled: password != "", password: sha256.Sum256([]byte(password)), sessions: make(map[string]time.Time), sources: make(map[string]loginBucket), logins: make(chan struct{}, 32)}
+	return &accessAuth{enabled: password != "", password: sha256.Sum256([]byte(password)), sessions: make(map[string]accessSession),
+		owners: make(map[string]*browserOwner), sources: make(map[string]loginBucket), logins: make(chan struct{}, 32)}
 }
 
 // Caller supplies a peer IP, or a client IP obtained through explicitly trusted
@@ -81,24 +102,25 @@ func (a *accessAuth) allowLogin(source string, now time.Time) bool {
 	return allowed
 }
 
-func (a *accessAuth) authenticated(c *gin.Context) bool {
+func (a *accessAuth) session(c *gin.Context) (accessSession, bool) {
 	token, err := c.Cookie(accessCookie)
 	if err != nil {
-		return false
+		return accessSession{}, false
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
-	expires, ok := a.sessions[token]
-	if ok && !time.Now().Before(expires) {
+	session, ok := a.sessions[token]
+	if ok && !time.Now().Before(session.expires) {
 		delete(a.sessions, token)
-		return false
+		return accessSession{}, false
 	}
-	return ok
+	return session, ok
 }
 
 func (a *accessAuth) status(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{"enabled": a.enabled, "authenticated": !a.enabled || a.authenticated(c)})
+	_, authenticated := a.session(c)
+	c.JSON(http.StatusOK, gin.H{"enabled": a.enabled, "authenticated": !a.enabled || authenticated})
 }
 
 func (a *accessAuth) requireSession(c *gin.Context) {
@@ -106,9 +128,12 @@ func (a *accessAuth) requireSession(c *gin.Context) {
 		return
 	}
 	c.Header("Cache-Control", "no-store")
-	if !a.authenticated(c) {
+	session, ok := a.session(c)
+	if !ok {
 		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"code": "AUTH_REQUIRED", "error": "请先输入访问口令"})
+		return
 	}
+	c.Set(uploadOwnerContext, session.owner.ctx)
 }
 
 // Cookies alone do not authorize cross-origin mutations. Check the browser's
@@ -167,44 +192,76 @@ func (a *accessAuth) login(c *gin.Context) {
 		c.JSON(http.StatusUnauthorized, gin.H{"code": "AUTH_INVALID", "error": "访问口令不正确"})
 		return
 	}
-	var random [32]byte
+	var random [64]byte
 	if _, err := rand.Read(random[:]); err != nil {
 		c.Status(http.StatusInternalServerError)
 		return
 	}
-	token := hex.EncodeToString(random[:])
+	token := hex.EncodeToString(random[:32])
+	ownerID, _ := c.Cookie(uploadOwnerCookie)
+	previousToken, _ := c.Cookie(accessCookie)
 	a.mu.Lock()
-	for key, expires := range a.sessions {
-		if !now.Before(expires) {
+	for key, session := range a.sessions {
+		if !now.Before(session.expires) {
 			delete(a.sessions, key)
 		}
 	}
-	// Replacing the current browser's session should not consume an extra slot.
-	if previous, err := c.Cookie(accessCookie); err == nil {
-		delete(a.sessions, previous)
+	for key, owner := range a.owners {
+		if !now.Before(owner.expires) {
+			delete(a.owners, key)
+		}
 	}
-	if len(a.sessions) >= 4096 {
+	owner := a.owners[ownerID]
+	if previous, ok := a.sessions[previousToken]; ok {
+		owner = previous.owner
+	}
+	sessionCount := len(a.sessions)
+	if owner != nil {
+		if _, ok := a.sessions[owner.token]; ok {
+			sessionCount--
+		}
+	}
+	if sessionCount >= 4096 || (owner == nil && len(a.owners) >= maxBrowserOwners) {
 		a.mu.Unlock()
 		c.JSON(http.StatusServiceUnavailable, gin.H{"code": "AUTH_BUSY", "error": "访问会话已满，请稍后再试"})
 		return
 	}
-	a.sessions[token] = now.Add(sessionLifetime)
+	if owner == nil {
+		ctx, cancel := context.WithCancel(context.Background())
+		owner = &browserOwner{id: hex.EncodeToString(random[32:]), ctx: ctx, cancel: cancel}
+		a.owners[owner.id] = owner
+	}
+	delete(a.sessions, owner.token)
+	owner.token, owner.expires = token, now.Add(uploadOwnerLifetime)
+	a.sessions[token] = accessSession{expires: now.Add(sessionLifetime), owner: owner}
 	a.mu.Unlock()
-	a.setCookie(c, token, int(sessionLifetime.Seconds()))
+	a.setCookie(c, accessCookie, token, int(sessionLifetime.Seconds()))
+	a.setCookie(c, uploadOwnerCookie, owner.id, int(uploadOwnerLifetime.Seconds()))
 	c.JSON(http.StatusOK, gin.H{"enabled": true, "authenticated": true})
 }
 
-func (a *accessAuth) setCookie(c *gin.Context, value string, maxAge int) {
-	http.SetCookie(c.Writer, &http.Cookie{Name: accessCookie, Value: value, Path: "/api", MaxAge: maxAge, HttpOnly: true, Secure: c.Request.TLS != nil, SameSite: http.SameSiteStrictMode})
+func (a *accessAuth) setCookie(c *gin.Context, name, value string, maxAge int) {
+	http.SetCookie(c.Writer, &http.Cookie{Name: name, Value: value, Path: "/api", MaxAge: maxAge, HttpOnly: true, Secure: c.Request.TLS != nil, SameSite: http.SameSiteStrictMode})
 }
 
 func (a *accessAuth) logout(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
-	if token, err := c.Cookie(accessCookie); err == nil {
-		a.mu.Lock()
-		delete(a.sessions, token)
-		a.mu.Unlock()
+	token, _ := c.Cookie(accessCookie)
+	ownerID, _ := c.Cookie(uploadOwnerCookie)
+	a.mu.Lock()
+	owner := a.sessions[token].owner
+	if owner == nil {
+		owner = a.owners[ownerID]
 	}
-	a.setCookie(c, "", -1)
+	if owner != nil && time.Now().Before(owner.expires) {
+		delete(a.sessions, owner.token)
+		delete(a.owners, owner.id)
+		// Cancellation schedules cleanup and interrupts streams. It never waits
+		// for a transfer to release its lifecycle lock.
+		owner.cancel()
+	}
+	a.mu.Unlock()
+	a.setCookie(c, accessCookie, "", -1)
+	a.setCookie(c, uploadOwnerCookie, "", -1)
 	c.Status(http.StatusNoContent)
 }

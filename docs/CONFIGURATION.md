@@ -46,9 +46,11 @@ A nonempty password must contain 8–256 bytes. An empty value disables protecti
 
 When enabled, every file, upload, disk information and clipboard API requires a session, including direct downloads and image links. A random session is stored in an HttpOnly, SameSite=Strict cookie and expires after 12 hours. Signing out revokes that session immediately. Restarting the service, including after a password change, revokes all sessions. Passwords are never stored in browser storage or links. Login limits apply separately to each source IP: a burst of 10 attempts, refilling one attempt every 3 seconds. Limiter storage is bounded to 4096 sources; idle records expire after 2 minutes when capacity is needed. At most 32 login requests are parsed simultaneously.
 
+A separate HttpOnly, SameSite=Strict upload-owner cookie lasts for 37 hours after login. This allows an ordinary login expiry and subsequent unlock to retain the browser's unfinished uploads. The owner cookie alone can only sign out that browser through the same-origin endpoint. A successful logout clears both cookies and schedules cleanup of that browser's unfinished uploads.
+
 Forwarding headers are ignored by default. Behind a reverse proxy, set `auth.trusted_proxies` to the proxy's actual IP addresses or CIDRs, for example `trusted_proxies: ["127.0.0.1", "::1"]` for a local proxy. Only trusted proxies may supply `X-Forwarded-For` or `X-Real-IP` for source limits. Without this configuration, users behind a proxy share its IP budget. The proxy must overwrite or correctly append client IP headers.
 
-Use HTTPS: HTTP does not encrypt passwords or sessions. Direct TLS sets Secure on session cookies. Reverse proxies must preserve the original Host and add Secure to the session cookie at the HTTPS edge. The development proxy preserves Host.
+Use HTTPS to protect passwords and cookies in transit. Direct TLS sets Secure on both cookies. Reverse proxies must preserve the original Host and add Secure to both cookies at the HTTPS edge. The development proxy preserves Host.
 
 All unlocked visitors share the same permissions and content. Valid sessions survive page refreshes, but require unlocking again after a service restart.
 
@@ -85,6 +87,10 @@ The `logging` section controls log levels, text or JSON format, successful-reque
 If neither the configuration file nor the environment specifies a data directory, the executable's directory is used. When using `go run`, set a data directory through configuration or the environment to avoid writing beside the temporary executable. Empty or whitespace-only data directory values are rejected.
 
 Override the directory with `GOTHROUGH_DATA_DIR`, for example `GOTHROUGH_DATA_DIR="D:/GoThroughData" go run ./cmd` in Git Bash. To migrate existing data, stop the server and move the data to the new directory. The process must be able to create and lock `.gothrough.lock` in the data root. A second instance using the same data root fails before cleaning temporary uploads. The lock file may remain on disk after shutdown. Its OS lock is released when the process closes the file. Keep the file in place while the service runs.
+
+Keep `uploads/` and `temp_uploads/` as real directories under the configured data root. Startup rejects symbolic links, Windows junctions, and other Windows reparse points at those locations. On Linux, `temp_uploads/` and its descendants must stay on the data root's mount. A rejected link or mount target remains untouched. Startup still cleans abandoned temporary upload directories, including ones created by earlier versions.
+
+Keep `clipboard/` as a real directory under the same data root. If it cannot be opened there, clipboard endpoints return `503 CLIPBOARD_UNAVAILABLE` while file sharing stays available.
 
 ## Environment Variables
 

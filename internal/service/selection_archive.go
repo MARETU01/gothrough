@@ -28,7 +28,7 @@ func (s *FileService) OpenSelection(paths []string) (*SelectionArchive, error) {
 	if err := s.validateSelection(entries); err != nil {
 		return nil, err
 	}
-	root, err := os.OpenRoot(s.uploadDir)
+	root, err := s.openUploadRoot()
 	if err != nil {
 		return nil, err
 	}

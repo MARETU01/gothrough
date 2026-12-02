@@ -1,6 +1,7 @@
 package service
 
 import (
+	"maps"
 	"slices"
 	"time"
 
@@ -14,57 +15,87 @@ const (
 )
 
 type fileListing struct {
-	files     []model.FileInfo
-	totalSize int64
-	expires   time.Time
-	interval  time.Duration
-	version   uint64
-	browser   *browserIndex
+	files           []model.FileInfo
+	totalSize       int64
+	expires         time.Time
+	interval        time.Duration
+	version         uint64
+	browser         *browserIndex
+	deleteRevisions map[string]uint64
+	directories     map[string][2]uint64
 }
 
 func (s *FileService) invalidateFiles() {
 	s.listingMu.Lock()
-	s.listing = nil
+	s.invalidateListingLocked()
 	s.listingMu.Unlock()
+}
+
+func (s *FileService) invalidateListingLocked() {
+	s.listingChanges++
+	s.listing = nil
 }
 
 // RefreshFiles revalidates external changes on explicit user refresh, retaining
 // the generation and browser index when contents have not changed.
 func (s *FileService) RefreshFiles() error {
-	s.listingMu.Lock()
-	defer s.listingMu.Unlock()
-	if s.listing != nil {
-		s.listing.expires = time.Time{}
-	}
-	return s.refreshListingLocked()
+	_, err := s.loadListing(true)
+	return err
 }
 
-// Serialize refreshes so simultaneous list/disk requests share a single scan.
-// Unchanged scans back off to reduce tree walks while still discovering external changes.
 func (s *FileService) cachedFiles() ([]model.FileInfo, int64, error) {
-	s.listingMu.Lock()
-	defer s.listingMu.Unlock()
-	if err := s.refreshListingLocked(); err != nil {
+	listing, err := s.loadListing(false)
+	if err != nil {
 		return nil, 0, err
 	}
-	return append([]model.FileInfo{}, s.listing.files...), s.listing.totalSize, nil
+	return append([]model.FileInfo{}, listing.files...), listing.totalSize, nil
 }
 
-func (s *FileService) refreshListingLocked() error {
-	if s.listing == nil || !time.Now().Before(s.listing.expires) {
-		files, size, err := s.ListFiles()
-		if err != nil {
-			return err
+// Only scans wait on listingScanMu. Reject any scan that overlapped a
+// publication so the returned metadata and deletion revisions match.
+func (s *FileService) loadListing(force bool) (*fileListing, error) {
+	s.listingMu.Lock()
+	if !force && s.listing != nil && time.Now().Before(s.listing.expires) {
+		listing := s.listing
+		s.listingMu.Unlock()
+		return listing, nil
+	}
+	s.listingMu.Unlock()
+	s.listingScanMu.Lock()
+	defer s.listingScanMu.Unlock()
+	for {
+		s.listingMu.Lock()
+		previous, changes := s.listing, s.listingChanges
+		if !force && previous != nil && time.Now().Before(previous.expires) {
+			s.listingMu.Unlock()
+			return previous, nil
 		}
-		if s.listing != nil && s.listing.totalSize == size && slices.Equal(s.listing.files, files) {
-			s.listing.interval = min(maxFileListingTTL, max(fileListingTTL, s.listing.interval)*2)
-			s.listing.expires = time.Now().Add(s.listing.interval)
-			return nil
+		s.listingMu.Unlock()
+		directories := make(map[string][2]uint64)
+		files, size, err := s.scanFiles(directories)
+		if err != nil {
+			return nil, err
+		}
+		unchanged := previous != nil && previous.totalSize == size && slices.Equal(previous.files, files) &&
+			maps.Equal(previous.directories, directories)
+		s.listingMu.Lock()
+		if changes != s.listingChanges {
+			s.listingMu.Unlock()
+			continue
+		}
+		if unchanged {
+			previous.interval = min(maxFileListingTTL, max(fileListingTTL, previous.interval)*2)
+			previous.expires = time.Now().Add(previous.interval)
+			s.listingMu.Unlock()
+			return previous, nil
 		}
 		s.listingVersion++
-		s.listing = &fileListing{files: files, totalSize: size, expires: time.Now().Add(fileListingTTL), interval: fileListingTTL, version: s.listingVersion}
+		listing := &fileListing{files: files, totalSize: size, expires: time.Now().Add(fileListingTTL), interval: fileListingTTL, version: s.listingVersion,
+			deleteRevisions: maps.Clone(s.deleteRevisions), directories: directories}
+		s.listing = listing
+		s.listingMu.Unlock()
+		return listing, nil
 	}
-	return nil
 }
 
 // FileList is detached from the cache; callers may modify their own copy.
@@ -89,12 +120,10 @@ func (snapshot ListingSnapshot) Data() FileList {
 
 // FileListSnapshot returns a read-only snapshot and its generation, independent of HTTP encoding.
 func (s *FileService) FileListSnapshot() (ListingSnapshot, uint64, error) {
-	s.listingMu.Lock()
-	defer s.listingMu.Unlock()
-	if err := s.refreshListingLocked(); err != nil {
+	listing, err := s.loadListing(false)
+	if err != nil {
 		return ListingSnapshot{}, 0, err
 	}
-	listing := s.listing
 	return ListingSnapshot{files: listing.files, totalSize: listing.totalSize}, listing.version, nil
 }
 
@@ -112,14 +141,12 @@ type StorageStats struct {
 
 // StorageStats reads only aggregate metadata, without copying the file list.
 func (s *FileService) StorageStats() (StorageStats, error) {
-	s.listingMu.Lock()
-	if err := s.refreshListingLocked(); err != nil {
-		s.listingMu.Unlock()
+	listing, err := s.loadListing(false)
+	if err != nil {
 		return StorageStats{}, err
 	}
-	stats := StorageStats{TotalFiles: len(s.listing.files), TotalSize: s.listing.totalSize}
-	s.listingMu.Unlock()
-	disk, err := utils.GetDiskUsage(s.uploadDir)
+	stats := StorageStats{TotalFiles: len(listing.files), TotalSize: listing.totalSize}
+	disk, err := s.uploadDiskUsage()
 	stats.Disk = disk
 	return stats, err
 }
@@ -129,7 +156,7 @@ func (s *FileService) StorageInfo() (StorageInfo, error) {
 	if err != nil {
 		return StorageInfo{}, err
 	}
-	disk, err := utils.GetDiskUsage(s.uploadDir)
+	disk, err := s.uploadDiskUsage()
 	if err != nil {
 		return StorageInfo{}, err
 	}

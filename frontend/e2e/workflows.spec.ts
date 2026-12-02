@@ -19,6 +19,40 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'GoThrough', exact: true })).toBeVisible();
 });
 
+test('requires a new deletion confirmation after another session replaces the file', { tag: '@desktop-only' }, async ({ page, request }) => {
+  const name = 'delete-confirmation-' + Date.now() + '.txt';
+  const fileURL = '/api/files/' + encodeURIComponent(name);
+  const upload = await page.request.post('/api/upload/init', { data: { filename: name, total_size: 0 } });
+  expect(upload.ok()).toBe(true);
+  const { session_id } = await upload.json();
+  expect((await page.request.post('/api/upload/complete', { data: { session_id } })).ok()).toBe(true);
+  await navigate(page, '/files');
+  await page.getByRole('searchbox').fill(name);
+  const remove = page.getByRole('button', { name: '删除 ' + name, exact: true });
+  const confirm = page.getByRole('button', { name: '确认删除 ' + name, exact: true });
+  await remove.click();
+  await expect(confirm).toBeVisible();
+
+  expect((await request.post('/api/auth/login', { data: { password: 'e2e-only-password' } })).ok()).toBe(true);
+  const preview = await request.get(fileURL + '?preview=info');
+  expect(preview.ok()).toBe(true);
+  const { version } = await preview.json();
+  expect((await request.put(fileURL, { data: { version, text: 'replacement' } })).ok()).toBe(true);
+
+  const conflict = page.waitForResponse(response => response.url().endsWith('/api/batch-delete'));
+  await confirm.click();
+  expect((await (await conflict).json()).results).toMatchObject([{ path: name, deleted: false, code: 'SELECTION_CHANGED' }]);
+  await expect(page.getByRole('alert')).toContainText('重新选择并确认');
+  await expect(confirm).toHaveCount(0);
+  expect(await (await request.get(fileURL)).text()).toBe('replacement');
+
+  await remove.click();
+  const deleted = page.waitForResponse(response => response.url().endsWith('/api/batch-delete'));
+  await confirm.click();
+  expect((await (await deleted).json()).results).toEqual([{ path: name, deleted: true }]);
+  expect((await request.get(fileURL)).status()).toBe(404);
+});
+
 test('navigation works with touch widths, keyboard dismissal, and English text', async ({ page }) => {
   for (const width of [320, 768, 1280]) {
     await page.setViewportSize({ width, height: 640 });
@@ -222,7 +256,7 @@ test('repairs a missing chunk within the original upload session', { tag: '@desk
   expect(sessions).toEqual([sessions[0], sessions[0]]);
 });
 
-test('keeps active transfers when logout is cancelled and locks after confirmation', { tag: '@desktop-only' }, async ({ page }) => {
+test('keeps active transfers when logout is cancelled and cleans them after confirmation', { tag: '@desktop-only' }, async ({ page, request }) => {
   let release!: () => void;
   let started = false;
   const gate = new Promise<void>(resolve => { release = resolve; });
@@ -230,7 +264,10 @@ test('keeps active transfers when logout is cancelled and locks after confirmati
   try {
     await navigate(page, '/upload');
     await page.getByLabel('上传文件', { exact: true }).setInputFiles({ name: 'pending.txt', mimeType: 'text/plain', buffer: Buffer.from('pending') });
+    const initialized = page.waitForResponse(response => new URL(response.url()).pathname === '/api/upload/init');
     await page.getByRole('button', { name: '开始上传', exact: true }).click();
+    const { session_id } = await (await initialized).json();
+    const status = `/api/upload/status/${session_id}`;
     await expect.poll(() => started).toBe(true);
     await navigate(page, '/');
     await showTools(page);
@@ -240,8 +277,40 @@ test('keeps active transfers when logout is cancelled and locks after confirmati
     await page.keyboard.press('Escape');
     await expect(dialog).toBeHidden();
     await expect(page.getByRole('heading', { name: 'GoThrough', exact: true })).toBeVisible();
+    expect((await page.request.get(status)).status()).toBe(200);
     await page.getByRole('button', { name: '锁定退出', exact: true }).click();
     await dialog.getByRole('button', { name: '中断上传并退出', exact: true }).click();
+    await expect(page.getByLabel('访问口令', { exact: true })).toBeVisible();
+    expect((await page.request.get(status)).status()).toBe(401);
+    expect((await request.post('/api/auth/login', { data: { password: 'e2e-only-password' } })).ok()).toBe(true);
+    await expect.poll(async () => (await request.get(status)).status()).toBe(404);
+  } finally { release(); }
+});
+
+test('cleans an upload even when its initialization response arrives after logout', { tag: '@desktop-only' }, async ({ page, request }) => {
+  let release!: () => void;
+  let sessionID = '';
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  await page.route('**/api/upload/init', async route => {
+    const response = await route.fetch();
+    if (response.ok()) sessionID = (await response.json()).session_id;
+    await gate;
+    await route.fulfill({ response });
+  });
+  try {
+    await navigate(page, '/upload');
+    await page.getByLabel('上传文件', { exact: true }).setInputFiles({ name: 'late-init.txt', mimeType: 'text/plain', buffer: Buffer.from('late') });
+    await page.getByRole('button', { name: '开始上传', exact: true }).click();
+    await expect.poll(() => sessionID).not.toBe('');
+    await showTools(page);
+    await page.getByRole('button', { name: '锁定退出', exact: true }).click();
+    await page.getByRole('button', { name: '中断上传并退出', exact: true }).click();
+    await expect(page.getByLabel('访问口令', { exact: true })).toBeVisible();
+    expect((await request.post('/api/auth/login', { data: { password: 'e2e-only-password' } })).ok()).toBe(true);
+    await expect.poll(async () => (await request.get(`/api/upload/status/${sessionID}`)).status()).toBe(404);
+    const response = page.waitForResponse(result => new URL(result.url()).pathname === '/api/upload/init');
+    release();
+    expect((await response).status()).toBe(200);
     await expect(page.getByLabel('访问口令', { exact: true })).toBeVisible();
   } finally { release(); }
 });

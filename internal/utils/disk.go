@@ -1,5 +1,7 @@
 package utils
 
+import "os"
+
 // DiskUsage describes filesystem capacity in bytes.
 type DiskUsage struct {
 	Total       uint64
@@ -10,7 +12,19 @@ type DiskUsage struct {
 
 // GetDiskUsage queries the filesystem containing path using the standard library.
 func GetDiskUsage(path string) (DiskUsage, error) {
-	total, free, available, err := diskSpace(path)
+	return diskUsage(diskSpace(path))
+}
+
+func GetRootDiskUsage(root *os.Root) (DiskUsage, error) {
+	directory, err := root.Open(".")
+	if err != nil {
+		return DiskUsage{}, err
+	}
+	defer directory.Close()
+	return diskUsage(directoryDiskSpace(directory))
+}
+
+func diskUsage(total, free, available uint64, err error) (DiskUsage, error) {
 	if err != nil {
 		return DiskUsage{}, err
 	}

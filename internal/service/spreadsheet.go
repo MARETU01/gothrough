@@ -551,7 +551,7 @@ func (s *FileService) replaceSpreadsheet(ctx context.Context, filename, version 
 	if s.deletionOverlaps(filepath.ToSlash(rel)) {
 		return ErrPathDeleting
 	}
-	root, err := os.OpenRoot(s.uploadDir)
+	root, err := s.openUploadRoot()
 	if err != nil {
 		return err
 	}
@@ -566,7 +566,7 @@ func (s *FileService) replaceSpreadsheet(ctx context.Context, filename, version 
 	if info.Size() > MaxSpreadsheetBytes {
 		return ErrSpreadsheetLimit
 	}
-	file, err := root.Open(rel)
+	file, _, err := openRegularFile(root, rel)
 	if err != nil {
 		return err
 	}
@@ -586,6 +586,7 @@ func (s *FileService) replaceSpreadsheet(ctx context.Context, filename, version 
 	}
 	s.listingMu.Lock()
 	defer s.listingMu.Unlock()
+	defer func() { s.listingChanges++ }() // Discard scans that could have seen the temporary file.
 	tempName := filepath.Join(filepath.Dir(rel), ".gothrough-edit-"+uuid.NewV7().String()+".tmp")
 	temp, err := root.OpenFile(tempName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
@@ -611,6 +612,6 @@ func (s *FileService) replaceSpreadsheet(ctx context.Context, filename, version 
 	if len(operationIDs) > 0 && operationIDs[0] != "" {
 		s.confirmSaveOperation(operationIDs[0], TextVersion(updated))
 	}
-	s.listing = nil
+	s.recordPublication(rel)
 	return nil
 }

@@ -5,8 +5,8 @@ import { Button } from '@/components/ui/button';
 import { ConfirmPanel } from '@/components/ConfirmActions';
 import { downloadSelectionUrl } from '@/services/files';
 
-export function FileSelectionBar({ names, pageNames, disabled, confirming, busy, onSelectAll, onClear, onRequest, onCancel, onConfirm }: {
-  names: string[]; pageNames: string[]; disabled: boolean; confirming: boolean; busy: boolean;
+export function FileSelectionBar({ names, pageNames, disabled, deleteDisabled, confirming, busy, onSelectAll, onClear, onRequest, onCancel, onConfirm }: {
+  names: string[]; pageNames: string[]; disabled: boolean; deleteDisabled: boolean; confirming: boolean; busy: boolean;
   onSelectAll: () => void; onClear: () => void; onRequest: () => void; onCancel: () => void; onConfirm: () => void;
 }) {
   const { t } = useTranslation();
@@ -41,7 +41,7 @@ export function FileSelectionBar({ names, pageNames, disabled, confirming, busy,
       {names.length > 0 && <>
         {downloadAvailable && !busy && !confirming ? <Button asChild variant="outline"><a href={url} download><Download aria-hidden="true" />{t('batch.download')}</a></Button>
           : <Button type="button" variant="outline" disabled><Download aria-hidden="true" />{t('batch.download')}</Button>}
-        <Button type="button" variant="destructive" ref={trigger} disabled={busy || confirming} onClick={onRequest}>{t('batch.delete')}</Button>
+        <Button type="button" variant="destructive" ref={trigger} disabled={deleteDisabled || busy || confirming} onClick={onRequest}>{t('batch.delete')}</Button>
         <Button type="button" variant="ghost" disabled={busy || confirming} onClick={() => { onClear(); selectAll.current?.focus(); }}>{t('batch.clear')}</Button>
       </>}
     </div>

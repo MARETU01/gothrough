@@ -11,7 +11,66 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/MARETU01/gothrough/internal/service"
 )
+
+func TestBulkHTTPRejectsAStaleFileAndDeletesAnUnchangedFile(t *testing.T) {
+	files, h := setup(t)
+	for _, name := range []string{"replace.txt", "remove.txt"} {
+		if err := os.WriteFile(filepath.Join(h.uploadDir, name), []byte("before"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	list := httptest.NewRecorder()
+	h.ServeHTTP(list, httptest.NewRequest(http.MethodGet, "/api/files", nil))
+	var page struct {
+		Files []struct {
+			Name    string
+			Version string `json:"delete_version"`
+		}
+	}
+	if err := json.Unmarshal(list.Body.Bytes(), &page); err != nil || len(page.Files) != 2 {
+		t.Fatalf("list: %d %s (%v)", list.Code, list.Body, err)
+	}
+	versions := map[string]string{}
+	for _, entry := range page.Files {
+		versions[entry.Name] = entry.Version
+	}
+	if _, err := files.SaveText("replace.txt", service.TextVersion([]byte("before")), "after!"); err != nil {
+		t.Fatal(err)
+	}
+
+	type selection struct {
+		Path    string `json:"path"`
+		Version string `json:"delete_version,omitempty"`
+	}
+	body, err := json.Marshal(struct {
+		Entries []selection `json:"entries"`
+	}{[]selection{{"replace.txt", versions["replace.txt"]}, {"remove.txt", versions["remove.txt"]}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, httptest.NewRequest(http.MethodPost, "/api/batch-delete", bytes.NewReader(body)))
+	var deleted struct {
+		Results []struct {
+			Deleted bool
+			Code    string
+		}
+	}
+	err = json.Unmarshal(response.Body.Bytes(), &deleted)
+	if response.Code != 200 || err != nil || len(deleted.Results) != 2 ||
+		deleted.Results[0].Deleted || deleted.Results[0].Code != "SELECTION_CHANGED" || !deleted.Results[1].Deleted {
+		t.Fatalf("delete: %d %s (%v)", response.Code, response.Body, err)
+	}
+	if data, err := os.ReadFile(filepath.Join(h.uploadDir, "replace.txt")); err != nil || string(data) != "after!" {
+		t.Fatalf("replacement: %q %v", data, err)
+	}
+	if versions["replace.txt"] == "" || versions["remove.txt"] == "" {
+		t.Fatal("list did not supply deletion versions")
+	}
+}
 
 func TestBulkHTTPDownloadAndPartialDeletion(t *testing.T) {
 	_, h := setup(t)
@@ -62,7 +121,9 @@ func TestBulkHTTPRejectsInvalidSelectionsBeforeDeleting(t *testing.T) {
 	if err := os.WriteFile(full, []byte("keep"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, body := range []string{`{}`, `{"entries":[]}`, `{"entries":[{"path":"keep.txt"},{"path":"../outside"}]}`, `{"entries":[{"path":"keep.txt"}]} {}`, `{"entries":[{"path":"keep.txt","folders":false}]}`, strings.Repeat(" ", 512*1024+1)} {
+	for _, body := range []string{`{}`, `{"entries":[]}`, `{"entries":[{"path":"keep.txt"},{"path":"../outside"}]}`, `{"entries":[{"path":"keep.txt"}]} {}`, `{"entries":[{"path":"keep.txt","folders":false}]}`,
+		`{"entries":[{"path":"keep.txt","delete_version":null}]}`, `{"entries":[{"path":"keep.txt","delete_version":""}]}`,
+		`{"entries":[{"path":"keep.txt","delete_version":"wrong"}]}`, strings.Repeat(" ", 512*1024+1)} {
 		req := httptest.NewRequest(http.MethodPost, "/api/batch-delete", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()

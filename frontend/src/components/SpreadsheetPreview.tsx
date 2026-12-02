@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useBlocker } from 'react-router';
 import { useEditorDraft } from '@/contexts/EditorDraftContext';
-import { createSpreadsheetSaveAttempt, downloadFileUrl, getSpreadsheetPreview, getSpreadsheetSaveStatus, saveSpreadsheetOperation, type SpreadsheetChange, type SpreadsheetSaveAttempt, type SpreadsheetSaveResult, type SpreadsheetPreview as Workbook } from '@/services/files';
+import { createSaveID, createSpreadsheetSaveAttempt, downloadFileUrl, getSpreadsheetPreview, getSpreadsheetSaveStatus, MAX_SPREADSHEET_SAVE_BODY_BYTES, saveSpreadsheetOperation, type SpreadsheetChange, type SpreadsheetSaveAttempt, type SpreadsheetSaveResult, type SpreadsheetPreview as Workbook } from '@/services/files';
 import { isAxiosError } from 'axios';
 import { apiErrorDescriptor, getErrorBody } from '@/services/errors';
 import { message, translateMessage, type Message } from '@/i18n/messages';
@@ -43,6 +43,7 @@ export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: s
   const [book, setBook] = useState<Workbook | null>(() => restored?.info ?? null);
   const [changes, setChanges] = useState<SpreadsheetChange[]>(() => restored?.changes ?? []);
   const [operation, setOperation] = useState<SpreadsheetSaveAttempt | undefined>(() => restored?.operation);
+  const [nextSaveID, setNextSaveID] = useState(createSaveID);
   const [sheetIndex, setSheetIndex] = useState(0);
   const [address, setAddress] = useState('A1');
   const [page, setPage] = useState(1);
@@ -73,14 +74,26 @@ export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: s
   const cellType = selectedChange?.type ?? (original?.type === 'readonly' ? 'text' : original?.type ?? 'text');
   const cellValue = selectedChange?.value ?? original?.raw ?? '';
   const editable = editing && validAddress && !sheet?.read_only && original?.type !== 'readonly' && !saving && !loading && !blocked && !operation;
-  const invalid = changes.some(change => !validChange(change));
+  const invalid = useMemo(() => changes.some(change => !validChange(change)), [changes]);
+  const version = book?.version;
+  const nextAttempt = useMemo(() => {
+    if (version === undefined || !dirty || invalid || operation) return undefined;
+    return createSpreadsheetSaveAttempt(version, changes, nextSaveID);
+  }, [version, dirty, invalid, operation, changes, nextSaveID]);
+  const bodyTooLarge = nextAttempt !== undefined && nextAttempt.bodyBytes > MAX_SPREADSHEET_SAVE_BODY_BYTES;
+  const saveDisabled = saving || loading || blocked || (!operation && (!nextAttempt || bodyTooLarge || conflict));
   const sheetChanges = useMemo(() => changes.filter(change => change.sheet === sheet?.name), [changes, sheet?.name]);
   const rowCount = Math.max(20, sheet?.rows ?? 0, validAddress?.row ?? 0, ...sheetChanges.map(change => coordinate(change.cell)!.row));
   const columnCount = Math.max(8, sheet?.columns ?? 0, validAddress?.col ?? 0, ...sheetChanges.map(change => coordinate(change.cell)!.col));
   const pages = Math.ceil(rowCount / pageSize);
   const currentPage = Math.min(page, pages);
   const selectCell = useCallback((ref: string) => setAddress(ref), []);
-  const exportedDraft = useMemo(() => JSON.stringify({ format: 'gothrough-spreadsheet-draft', format_version: 1, filename: name, base_version: book?.version, changes, operation }, null, 2), [name, book?.version, changes, operation]);
+  const exportedDraft = useMemo(() => {
+    const pendingSave = operation && {
+      id: operation.id, version: operation.version, changes: operation.changes, confirmedVersion: operation.confirmedVersion,
+    };
+    return JSON.stringify({ format: 'gothrough-spreadsheet-draft', format_version: 1, filename: name, base_version: version, changes, operation: pendingSave }, null, 2);
+  }, [name, version, changes, operation]);
   const focusEditorInput = useCallback(() => {
     if (cellInput.current?.disabled) document.getElementById(id + '-type')?.focus();
     else cellInput.current?.focus();
@@ -169,8 +182,9 @@ export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: s
     else requestAction('close');
   }
   async function save() {
-    if (!editing || !book || busy.current || loading || blocked || (!operation && (!dirty || invalid || conflict))) return;
-    const attempt = operation ?? createSpreadsheetSaveAttempt(book.version, changes);
+    const attempt = operation ?? nextAttempt;
+    if (!editing || !book || busy.current || saveDisabled || !attempt) return;
+    if (!operation) setNextSaveID(createSaveID());
     setOperation(attempt); rememberDraft(changes, attempt);
     busy.current = true; setSaving(true); setError(''); setSaved(false);
     const confirmation: { version?: string; phase: 'write' | 'status' | 'preview' } = { version: attempt.confirmedVersion, phase: operation ? 'status' : 'write' };
@@ -234,7 +248,7 @@ export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: s
       <div className="spreadsheet-toolbar">
         <label htmlFor={id + '-sheet'}>{t('sheet.worksheet')}</label><Select id={id + '-sheet'} value={sheetIndex} disabled={saving || loading || blocked} onChange={event => { setSheetIndex(Number(event.target.value)); setPage(1); setAddress('A1'); }}>{book.sheets.map((item, index) => <option key={item.name} value={index}>{item.name}</option>)}</Select>
         {editing ? <>
-          <Button disabled={saving || loading || blocked || (!operation && (!dirty || invalid || conflict))} onClick={() => void save()}>{t(saving ? 'edit.saving' : operation ? 'sheet.confirmSave' : 'edit.save')}</Button>
+          <Button disabled={saveDisabled} onClick={() => void save()}>{t(saving ? 'edit.saving' : operation ? 'sheet.confirmSave' : 'edit.save')}</Button>
           <Button variant="outline" disabled={saving || loading || blocked} onClick={() => requestAction('cancel')}>{t('edit.cancel')}</Button>
           <span>{t('sheet.changed', { count: changes.length })}</span>
           <span>{t('edit.saveShortcut')}</span>
@@ -255,6 +269,7 @@ export default function SpreadsheetPreview({ name, onClose, onSaved }: { name: s
       }} />}
       {sheet.read_only && <StatusMessage>{t('sheet.readOnly')}</StatusMessage>}
       {invalid && <StatusMessage tone="error">{t('sheet.invalidValue')}</StatusMessage>}
+      {bodyTooLarge && <StatusMessage tone="error">{t('sheet.saveBodyLimit')}</StatusMessage>}
       <p className="spreadsheet-hint">{t('sheet.keyboardHint')}</p>
       <div ref={grid} className="spreadsheet-scroll" tabIndex={0} role="region" aria-label={t('sheet.grid')} onKeyDown={event => {
         if (saving || loading || blocked || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey || event.nativeEvent.isComposing) return;

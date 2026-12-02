@@ -40,8 +40,8 @@ export function AccessGate({ children }: { children: ReactNode }) {
     return () => controller.abort();
   }, [check]);
   useEffect(() => {
-    // Cleanup requests may receive 401 after a deliberate logout. They must
-    // not turn the already locked page into a spurious session-expired error.
+    // Late requests can finish after logout. Only a previously unlocked page
+    // needs to suspend the queue and display an expired session.
     if (!access?.authenticated) return;
     const lock = () => {
       suspendForAuth?.();

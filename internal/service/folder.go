@@ -40,7 +40,7 @@ func sanitizeUploadPath(name string) (string, error) {
 }
 
 func (s *FileService) prepareParent(name string) error {
-	root, err := os.OpenRoot(s.uploadDir)
+	root, err := s.openUploadRoot()
 	if err != nil {
 		return utils.StorageError("打开上传目录失败", err)
 	}
@@ -75,6 +75,9 @@ func (s *FileService) prepareParent(name string) error {
 		}
 		if created {
 			s.createdDirs[directoryKey(dir)] = info
+			s.listingMu.Lock()
+			s.recordPublication(dir)
+			s.listingMu.Unlock()
 		}
 	}
 	return nil
@@ -83,7 +86,7 @@ func (s *FileService) prepareParent(name string) error {
 // Called with s.mu held. Remove only empty ancestors created by this service,
 // and preserve directories reserved by active uploads or recursive deletions.
 func (s *FileService) cleanupParents(name string) {
-	root, err := os.OpenRoot(s.uploadDir)
+	root, err := s.openUploadRoot()
 	if err != nil {
 		return
 	}
@@ -105,6 +108,7 @@ func (s *FileService) cleanupParents(name string) {
 		info, err := root.Lstat(dir)
 		if errors.Is(err, os.ErrNotExist) {
 			delete(s.createdDirs, key)
+			s.forgetDeleteRevision(dir)
 			continue
 		}
 		if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
@@ -119,5 +123,6 @@ func (s *FileService) cleanupParents(name string) {
 			return
 		}
 		delete(s.createdDirs, key)
+		s.forgetDeleteRevision(dir)
 	}
 }

@@ -132,8 +132,8 @@ func TestHTTP3SharesHTTPSStateAndReleasesListeners(t *testing.T) {
 	if header := login.Header.Get("Alt-Svc"); !strings.Contains(header, `h3=":9443"`) {
 		t.Fatalf("TLS response advertised wrong UDP port: %q", header)
 	}
-	if cookies := login.Cookies(); len(cookies) != 1 || !cookies[0].Secure {
-		t.Fatal("HTTPS did not set a secure session cookie")
+	if cookies := login.Cookies(); len(cookies) != 2 || !cookies[0].Secure || !cookies[1].Secure {
+		t.Fatal("HTTPS did not set secure session and upload-owner cookies")
 	}
 	const data = "test over both protocols"
 	_, init := request(h3Client, http.MethodPost, "/api/upload/init", fmt.Sprintf(`{"filename":"transfer.txt","total_size":%d}`, len(data)), "application/json", "", http.StatusOK, 3)

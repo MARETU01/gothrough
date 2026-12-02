@@ -85,4 +85,5 @@ type FileInfo struct {
 	SizeDisplay string    `json:"size_display"`
 	Mtime       string    `json:"mtime"`
 	ModifiedAt  time.Time `json:"-"`
+	ObservedID  [2]uint64 `json:"-"`
 }
