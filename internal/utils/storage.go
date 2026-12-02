@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"uuid"
 )
 
 var (
@@ -28,40 +29,40 @@ func StorageError(operation string, err error) error {
 	return fmt.Errorf("%s: %w", operation, err)
 }
 
-// CheckStorage verifies writes in both locations and the hard-link operation
-// used to publish uploads. Probe files never overwrite existing data.
-func CheckStorage(tempDir, uploadDir string) (err error) {
-	root, err := os.OpenRoot(uploadDir)
+// CheckStorage probes both already-open directories during startup. Even probe
+// creation, linking and removal use the original directories after a rename.
+func CheckStorage(temp, upload *os.Root) (err error) {
+	source, err := temp.Open(".")
+	if err != nil {
+		return StorageError("打开临时上传目录失败", err)
+	}
+	defer source.Close()
+	target, err := upload.Open(".")
 	if err != nil {
 		return StorageError("打开上传目录失败", err)
 	}
-	defer root.Close()
-	return CheckStorageInRoot(tempDir, root, ".")
-}
-
-// CheckStorageInRoot keeps nested upload parents confined during the probe too.
-func CheckStorageInRoot(tempDir string, root *os.Root, parent string) (err error) {
-	probe, err := os.CreateTemp(tempDir, ".gothrough-check-*")
+	defer target.Close()
+	name := ".gothrough-check-" + uuid.NewV7().String()
+	probe, err := temp.OpenFile(name, os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {
 		return StorageError("检查临时目录写入能力失败", err)
 	}
 	defer func() {
-		err = errors.Join(err, StorageError("清理存储检查文件失败", os.Remove(probe.Name())))
+		err = errors.Join(err, StorageError("关闭存储检查文件失败", probe.Close()),
+			StorageError("清理存储检查文件失败", temp.Remove(name)))
 	}()
-	if err := probe.Close(); err != nil {
-		return StorageError("关闭存储检查文件失败", err)
+	if err := LinkBetweenDirectories(probe, source, target, name, name+".link"); err != nil {
+		return StorageError("检查上传目录写入及硬链接能力失败", err)
 	}
-	directory, err := root.Open(parent)
+	return StorageError("清理上传目录检查文件失败", upload.Remove(name+".link"))
+}
+
+// CheckStorageInRoot keeps nested upload parents confined during the probe too.
+func CheckStorageInRoot(temp, root *os.Root, parent string) error {
+	directory, err := root.OpenRoot(filepath.ToSlash(parent) + "/.")
 	if err != nil {
 		return StorageError("打开上传父目录失败", err)
 	}
 	defer directory.Close()
-	name := filepath.Base(probe.Name()) + ".link"
-	if err := LinkInto(probe.Name(), directory, name); err != nil {
-		return StorageError("检查上传目录写入及硬链接能力失败", err)
-	}
-	defer func() {
-		err = errors.Join(err, StorageError("清理上传目录检查文件失败", root.Remove(filepath.Join(parent, name))))
-	}()
-	return nil
+	return CheckStorage(temp, directory)
 }

@@ -82,12 +82,19 @@ func TestAccessSessionLifecycle(t *testing.T) {
 		t.Fatal(w.Code)
 	}
 	w := authRequest(r, "POST", "/api/auth/login", `{"password":"test-password"}`, nil, "", true)
-	if w.Code != 200 || len(w.Result().Cookies()) != 1 {
+	if w.Code != 200 || len(w.Result().Cookies()) != 2 {
 		t.Fatalf("login: %d %s", w.Code, w.Body.String())
 	}
 	cookie := w.Result().Cookies()[0]
 	if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/api" || cookie.MaxAge != 43200 {
 		t.Fatalf("cookie: %+v", cookie)
+	}
+	owner := w.Result().Cookies()[1]
+	if owner.Name != uploadOwnerCookie || !owner.HttpOnly || !owner.Secure || owner.SameSite != http.SameSiteStrictMode || owner.Path != "/api" || owner.MaxAge != int(uploadOwnerLifetime.Seconds()) {
+		t.Fatal("upload-owner cookie attributes are incorrect")
+	}
+	if w = authRequest(r, "GET", "/api/private", "", owner, "", true); w.Code != 401 {
+		t.Fatal("upload-owner cookie granted access")
 	}
 	if w = authRequest(r, "GET", "/api/private", "", cookie, "", true); w.Code != 204 {
 		t.Fatal(w.Code)
@@ -105,7 +112,7 @@ func TestAccessSessionLifecycle(t *testing.T) {
 	if w = authRequest(r, "GET", "/api/private", "", &http.Cookie{Name: accessCookie, Value: strings.Repeat("a", 64)}, "", false); w.Code != 401 {
 		t.Fatal("forged cookie accepted")
 	}
-	a.sessions["expired"] = time.Now().Add(-time.Second)
+	a.sessions["expired"] = accessSession{expires: time.Now().Add(-time.Second)}
 	if w = authRequest(r, "GET", "/api/private", "", &http.Cookie{Name: accessCookie, Value: "expired"}, "", false); w.Code != 401 {
 		t.Fatal("expired cookie accepted")
 	}

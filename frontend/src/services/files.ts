@@ -29,7 +29,7 @@ export interface FileListData {
 }
 
 export interface FileBrowserQuery { directory: string; search: string; sort: string; page: number; pageSize: number; refresh?: boolean }
-export interface FileBrowserEntry extends UploadedFile { folder: boolean; label: string }
+export interface FileBrowserEntry extends UploadedFile { folder: boolean; label: string; delete_version?: string }
 
 export type FileListResult = (FileListData & { notModified?: false; etag?: string })
   | { notModified: true; etag?: string };
@@ -46,7 +46,7 @@ export const getDiskInfo = (signal?: AbortSignal) => api.get<DiskInfo, DiskInfo>
 
 export const downloadFileUrl = (name: string) => '/api/files/' + encodeURIComponent(name);
 
-export interface FileSelection { path: string; folder: boolean }
+export interface FileSelection { path: string; folder: boolean; delete_version?: string }
 export interface DeleteSelectionResult { path: string; deleted: boolean; code?: string; error?: string }
 export const deleteSelection = (entries: FileSelection[], signal?: AbortSignal) =>
   api.post<{ results: DeleteSelectionResult[] }, { results: DeleteSelectionResult[] }>('/batch-delete', { entries }, { signal, timeout: 0 });
@@ -66,17 +66,27 @@ export interface SpreadsheetCell { value: string; raw: string; type: 'text' | 'n
 export interface SpreadsheetSheet { name: string; rows: number; columns: number; read_only: boolean; cells: Record<string, SpreadsheetCell> }
 export interface SpreadsheetPreview extends FilePreviewInfo { kind: 'spreadsheet'; version: string; sheets: SpreadsheetSheet[] }
 export interface SpreadsheetChange { sheet: string; cell: string; type: 'text' | 'number' | 'boolean' | 'clear'; value: string }
-export interface SpreadsheetSaveAttempt { id: string; version: string; changes: SpreadsheetChange[]; confirmedVersion?: string }
+export const MAX_SPREADSHEET_SAVE_BODY_BYTES = 512 * 1024;
+export interface SpreadsheetSaveAttempt {
+  readonly id: string;
+  readonly version: string;
+  readonly changes: readonly Readonly<SpreadsheetChange>[];
+  readonly body: string;
+  readonly bodyBytes: number;
+  readonly confirmedVersion?: string;
+}
 export interface SpreadsheetSaveResult { status: 'saved' | 'pending' | 'unknown'; version?: string; preview?: SpreadsheetPreview }
-function createSaveID() {
+export function createSaveID() {
   // getRandomValues also works on HTTP LAN origins where randomUUID is unavailable.
   const bytes = crypto.getRandomValues(new Uint8Array(16));
   bytes[6] = (bytes[6] & 15) | 64; bytes[8] = (bytes[8] & 63) | 128;
   const hex = [...bytes].map(byte => byte.toString(16).padStart(2, '0')).join('');
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
 }
-export function createSpreadsheetSaveAttempt(version: string, changes: SpreadsheetChange[]): SpreadsheetSaveAttempt {
-  return { id: createSaveID(), version, changes: changes.map(change => ({ ...change })) };
+export function createSpreadsheetSaveAttempt(version: string, changes: SpreadsheetChange[], id = createSaveID()): SpreadsheetSaveAttempt {
+  const edits = changes.map(change => ({ ...change }));
+  const body = JSON.stringify({ operation_id: id, version, changes: edits });
+  return { id, version, changes: edits, body, bodyBytes: new TextEncoder().encode(body).byteLength };
 }
 export interface TextSaveAttempt { id: string; version: string; text: string; confirmedVersion?: string }
 export type TextSaveResult = Pick<SpreadsheetSaveResult, 'status' | 'version'>;
@@ -86,7 +96,12 @@ export const saveTextOperation = (name: string, attempt: TextSaveAttempt) =>
 export const getTextSaveStatus = (name: string, id: string, signal?: AbortSignal) =>
   api.get<TextSaveResult, TextSaveResult>('/text-saves/' + encodeURIComponent(id), { params: { filename: name }, signal });
 export const saveSpreadsheetOperation = (name: string, attempt: SpreadsheetSaveAttempt) =>
-  api.put<SpreadsheetSaveResult, SpreadsheetSaveResult>('/spreadsheets/' + encodeURIComponent(name), { operation_id: attempt.id, version: attempt.version, changes: attempt.changes }, { timeout: 0 });
+  api.put<SpreadsheetSaveResult, SpreadsheetSaveResult>('/spreadsheets/' + encodeURIComponent(name), attempt.body, {
+    timeout: 0,
+    headers: { 'Content-Type': 'application/json' },
+    // Send the exact JSON that was measured and retained for retries.
+    transformRequest: [body => body],
+  });
 export const getSpreadsheetSaveStatus = (name: string, id: string, signal?: AbortSignal) =>
   api.get<SpreadsheetSaveResult, SpreadsheetSaveResult>('/spreadsheet-saves/' + encodeURIComponent(id), { params: { filename: name }, signal });
 export const getSpreadsheetPreview = (name: string, signal?: AbortSignal) =>

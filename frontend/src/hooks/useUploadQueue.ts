@@ -192,7 +192,7 @@ export const useUploadQueue = () => {
     }
   };
   const uploadFileChunked = useCallback(
-    async (item: UploadTask, run: { cancelled: boolean }) => {
+    async (item: UploadTask, run: { cancelled: boolean; discarded: boolean }) => {
       const resuming = item.session !== null;
       const controller: UploadController = {
         cancelled: false,
@@ -219,7 +219,7 @@ export const useUploadQueue = () => {
         const keepSession = !isStopped() && (err instanceof UploadMissingChunksError ||
           (resuming && body?.code !== 'INVALID_SESSION'));
         const interruptedByAuth = () => controller.authInterrupted && !isStopped();
-        if (!interruptedByAuth() && !item.completionPending && !keepSession) {
+        if (!run.discarded && !interruptedByAuth() && !item.completionPending && !keepSession) {
           await cleanupSession(item);
         }
         if (interruptedByAuth()) {

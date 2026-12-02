@@ -98,6 +98,7 @@ func TestRecursiveDeletionReservesOnlyItsPathAndReleasesOnCancellation(t *testin
 					t.Fatal(err)
 				}
 			}
+			choice := deletionChoice(t, s, "victim")
 			base, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			release := make(chan struct{})
@@ -105,7 +106,7 @@ func TestRecursiveDeletionReservesOnlyItsPathAndReleasesOnCancellation(t *testin
 			result, finished := make(chan error, 1), make(chan struct{})
 			go func() {
 				defer close(finished)
-				results, err := s.DeleteSelection(ctx, []SelectionEntry{{Path: "victim", Folder: true}})
+				results, err := s.DeleteSelection(ctx, []SelectionEntry{choice})
 				if err == nil {
 					err = results[0].Err
 				}

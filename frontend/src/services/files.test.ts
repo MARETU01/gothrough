@@ -24,16 +24,24 @@ afterEach(() => { responseApi.defaults.adapter = originalResponseAdapter; api.de
 it('retains immutable save payloads and uses an operation identifier for confirmation', async () => {
   const adapter = vi.fn(async (config: InternalAxiosRequestConfig) => ({ status: 200, statusText: '', data: { status: 'saved', version: 'v2' }, headers: new AxiosHeaders(), config }));
   api.defaults.adapter = adapter;
-  const changes = [{ sheet: '预算', cell: 'B2', type: 'text' as const, value: 'original' }];
+  const value = '中文😀"\\\n';
+  const changes = [{ sheet: '预算', cell: 'B2', type: 'text' as const, value }];
   const attempt = createSpreadsheetSaveAttempt('v1', changes);
   expect(attempt.id).toMatch(/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/);
   changes[0].value = 'later edit';
   await saveSpreadsheetOperation('目录/表.xlsx', attempt);
-  expect(JSON.parse(adapter.mock.calls[0][0].data)).toEqual({ operation_id: attempt.id, version: 'v1', changes: [{ sheet: '预算', cell: 'B2', type: 'text', value: 'original' }] });
-  expect(adapter.mock.calls[0][0].timeout).toBe(0);
+  const sent = adapter.mock.calls[0][0];
+  expect(sent.data).toBe(attempt.body);
+  expect(JSON.parse(sent.data)).toEqual({ operation_id: attempt.id, version: 'v1', changes: [{ sheet: '预算', cell: 'B2', type: 'text', value }] });
+  expect(attempt.bodyBytes).toBe(new TextEncoder().encode(sent.data).byteLength);
+  expect(attempt.bodyBytes).toBeGreaterThan(sent.data.length);
+  expect(sent.headers.getContentType()).toBe('application/json');
+  expect(sent.timeout).toBe(0);
   await getSpreadsheetSaveStatus('目录/表.xlsx', attempt.id);
   expect(adapter.mock.calls[1][0].url).toBe('/spreadsheet-saves/' + attempt.id);
   expect(adapter.mock.calls[1][0].params).toEqual({ filename: '目录/表.xlsx' });
+  await saveSpreadsheetOperation('目录/表.xlsx', attempt);
+  expect(adapter.mock.calls[2][0].data).toBe(sent.data);
 });
 
 it('encodes literal bulk paths and sends typed deletion entries', async () => {

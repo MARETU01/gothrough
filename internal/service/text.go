@@ -97,7 +97,7 @@ func (s *FileService) saveText(ctx context.Context, filename, version, text, ope
 	if s.deletionOverlaps(filepath.ToSlash(rel)) {
 		return "", ErrPathDeleting
 	}
-	root, err := os.OpenRoot(s.uploadDir)
+	root, err := s.openUploadRoot()
 	if err != nil {
 		return "", utils.StorageError("打开上传目录失败", err)
 	}
@@ -109,7 +109,7 @@ func (s *FileService) saveText(ctx context.Context, filename, version, text, ope
 	if !info.Mode().IsRegular() {
 		return "", ErrTextType
 	}
-	file, err := root.Open(rel)
+	file, _, err := openRegularFile(root, rel)
 	if err != nil {
 		return "", utils.StorageError("打开文本失败", err)
 	}
@@ -138,6 +138,7 @@ func (s *FileService) saveText(ctx context.Context, filename, version, text, ope
 	// Hide the temporary file from cached listings until publication completes.
 	s.listingMu.Lock()
 	defer s.listingMu.Unlock()
+	defer func() { s.listingChanges++ }() // Discard scans that could have seen the temporary file.
 	tempName := filepath.Join(filepath.Dir(rel), ".gothrough-edit-"+uuid.NewV7().String()+".tmp")
 	temp, err := root.OpenFile(tempName, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
 	if err != nil {
@@ -161,7 +162,7 @@ func (s *FileService) saveText(ctx context.Context, filename, version, text, ope
 	if err := root.Rename(tempName, rel); err != nil {
 		return "", utils.StorageError("替换文本失败", err)
 	}
-	s.listing = nil
+	s.recordPublication(rel)
 	newVersion := TextVersion(updated)
 	s.confirmSaveOperation(operationID, newVersion)
 	return newVersion, nil

@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
@@ -12,6 +13,128 @@ import (
 	"github.com/MARETU01/gothrough/internal/model"
 	"github.com/MARETU01/gothrough/internal/utils"
 )
+
+func TestLogoutDuringUploadInitializationReleasesTheRegisteredSession(t *testing.T) {
+	s := testService(t)
+	owner, logout := context.WithCancel(t.Context())
+	defer logout()
+	checking := make(chan struct{})
+	resume := make(chan struct{})
+	defer func() {
+		select {
+		case <-resume:
+		default:
+			close(resume)
+		}
+	}()
+	diskUsage := s.diskUsage
+	s.diskUsage = func(path string) (utils.DiskUsage, error) {
+		close(checking)
+		<-resume
+		return diskUsage(path)
+	}
+	type result struct {
+		session *model.UploadSession
+		err     error
+	}
+	initialized := make(chan result, 1)
+	go func() {
+		item, err := s.InitSessionForOwner(model.InitRequest{Filename: "late.txt"}, owner)
+		initialized <- result{item, err}
+	}()
+	select {
+	case <-checking:
+	case <-time.After(5 * time.Second):
+		t.Fatal("initialization did not reach storage")
+	}
+	logout()
+	close(resume)
+	var item result
+	select {
+	case item = <-initialized:
+	case <-time.After(5 * time.Second):
+		t.Fatal("initialization did not finish")
+	}
+	if item.err != nil {
+		t.Fatal(item.err)
+	}
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		_, err := os.Stat(item.session.ChunksDir)
+		if errors.Is(err, os.ErrNotExist) {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("late initialization left temporary files: %v", err)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	if _, err := s.GetSession(item.session.SessionID); !errors.Is(err, ErrSession) {
+		t.Fatalf("late session remained active: %v", err)
+	}
+}
+
+func TestLogoutPreservesPublishedUploadAndCompletionReceipt(t *testing.T) {
+	s := testService(t)
+	owner, logout := context.WithCancel(t.Context())
+	defer logout()
+	item, err := s.InitSessionForOwner(model.InitRequest{Filename: "published.txt"}, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.CompleteSession(item.SessionID); err != nil {
+		t.Fatal(err)
+	}
+	logout()
+	if name, _, err := s.CompleteSession(item.SessionID); err != nil || name != "published.txt" {
+		t.Fatalf("completion receipt after logout: %q %v", name, err)
+	}
+	if _, err := os.Stat(filepath.Join(s.uploadDir, "published.txt")); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestLogoutWhileCompletionWaitsToPublish(t *testing.T) {
+	s := testService(t)
+	owner, logout := context.WithCancel(t.Context())
+	defer logout()
+	item, err := s.InitSessionForOwner(model.InitRequest{Filename: "pending-publication.txt"}, owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	completed := make(chan error, 1)
+	func() {
+		s.listingMu.Lock()
+		defer s.listingMu.Unlock()
+		go func() {
+			_, _, err := s.CompleteSession(item.SessionID)
+			completed <- err
+		}()
+		deadline := time.Now().Add(5 * time.Second)
+		for s.mu.TryLock() {
+			s.mu.Unlock()
+			if time.Now().After(deadline) {
+				t.Fatal("completion did not reach the publication lock")
+			}
+			time.Sleep(time.Millisecond)
+		}
+		logout()
+	}()
+	select {
+	case err := <-completed:
+		if !errors.Is(err, ErrSession) {
+			t.Fatalf("completion after revocation: %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("completion was blocked after logout")
+	}
+	if _, err := os.Stat(filepath.Join(s.uploadDir, "pending-publication.txt")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("revoked session reached publication: %v", err)
+	}
+	if _, ok := s.GetCompletion(item.SessionID); ok {
+		t.Fatal("revoked session received a completion receipt")
+	}
+}
 
 func TestCancelledAndExpiredUploadsRemoveEmptyParents(t *testing.T) {
 	s := testService(t)

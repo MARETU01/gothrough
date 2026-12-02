@@ -5,14 +5,16 @@ import (
 	"path/filepath"
 )
 
-// LinkInto publishes to an already opened directory. Never resolve its pathname
-// again: an untrusted process may have replaced it with a symlink or junction.
-func LinkInto(source string, directory *os.File, name string) error {
-	if name == "." || name == "" || filepath.Base(name) != name || !filepath.IsLocal(name) {
-		return os.ErrInvalid
+// LinkBetweenDirectories publishes without overwriting a destination or
+// resolving either directory anew by its original pathname.
+func LinkBetweenDirectories(file, source, target *os.File, name, targetName string) error {
+	for _, base := range []string{name, targetName} {
+		if base == "." || base == "" || filepath.Base(base) != base || !filepath.IsLocal(base) {
+			return os.ErrInvalid
+		}
 	}
-	if err := linkInto(source, directory, name); err != nil {
-		return &os.LinkError{Op: "link", Old: source, New: name, Err: err}
+	if err := linkBetweenDirectories(file, source, target, name, targetName); err != nil {
+		return &os.LinkError{Op: "link", Old: name, New: targetName, Err: err}
 	}
 	return nil
 }

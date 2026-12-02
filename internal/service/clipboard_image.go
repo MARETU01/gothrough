@@ -7,9 +7,9 @@ import (
 	_ "image/jpeg"
 	"image/png"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 	"uuid"
@@ -91,7 +91,12 @@ func (s *ClipboardService) CreateImage(input io.Reader) (model.ClipboardEntry, e
 		return model.ClipboardEntry{}, ErrClipboardImageQuota
 	}
 	name := entry.ID + ".png"
-	if err := writeClipboardFile(filepath.Join(s.imageDir, name), ".image-*.tmp", func(writer io.Writer) error {
+	root, err := s.openImageRoot()
+	if err != nil {
+		return model.ClipboardEntry{}, err
+	}
+	defer root.Close()
+	if err := writeClipboardRootFile(root, name, ".image-*.tmp", func(writer io.Writer) error {
 		_, err := writer.Write(encoded.Bytes())
 		return err
 	}); err != nil {
@@ -105,6 +110,13 @@ func (s *ClipboardService) CreateImage(input io.Reader) (model.ClipboardEntry, e
 	return entry, nil
 }
 
+func (s *ClipboardService) openImageRoot() (*os.Root, error) {
+	if s.root != nil {
+		return s.root.OpenRoot("images/.")
+	}
+	return openDirectoryRoot(s.imageDir)
+}
+
 // Hold the lock through opening the file so concurrent deletion cannot replace
 // the referenced path before the reader has acquired its handle.
 func (s *ClipboardService) OpenImage(id string) (*os.File, error) {
@@ -112,12 +124,13 @@ func (s *ClipboardService) OpenImage(id string) (*os.File, error) {
 	defer s.mu.RUnlock()
 	for _, entry := range s.entries {
 		if entry.ID == id && entry.Type == "image" {
-			root, err := os.OpenRoot(s.imageDir)
+			root, err := s.openImageRoot()
 			if err != nil {
 				return nil, err
 			}
 			defer root.Close()
-			return root.Open(entry.ID + ".png")
+			file, _, err := openRegularFile(root, entry.ID+".png")
+			return file, err
 		}
 	}
 	return nil, ErrClipboardNotFound
@@ -128,22 +141,35 @@ func (s *ClipboardService) validStoredImage(entry model.ClipboardEntry) bool {
 	if err != nil || parsed.String() != entry.ID || entry.Text != "" || entry.Image.MimeType != "image/png" || entry.Image.Size <= 0 || entry.Image.Width <= 0 || entry.Image.Height <= 0 || entry.Image.URL != "/api/clipboard/"+entry.ID+"/image" {
 		return false
 	}
-	path := filepath.Join(s.imageDir, entry.ID+".png")
-	stat, err := os.Lstat(path)
+	root, err := s.openImageRoot()
+	if err != nil {
+		return false
+	}
+	defer root.Close()
+	name := entry.ID + ".png"
+	stat, err := root.Lstat(name)
 	if err != nil || !stat.Mode().IsRegular() || stat.Size() != entry.Image.Size {
 		return false
 	}
-	f, err := os.Open(path)
+	f, opened, err := openRegularFile(root, name)
 	if err != nil {
 		return false
 	}
 	defer f.Close()
+	if !os.SameFile(stat, opened) {
+		return false
+	}
 	dim, format, err := image.DecodeConfig(f)
 	return err == nil && format == "png" && dim.Width == entry.Image.Width && dim.Height == entry.Image.Height
 }
 
 func (s *ClipboardService) removeImage(name string) {
-	if err := os.Remove(filepath.Join(s.imageDir, name)); err != nil && !errors.Is(err, os.ErrNotExist) {
+	root, err := s.openImageRoot()
+	if err == nil {
+		defer root.Close()
+		err = root.Remove(name)
+	}
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		slog.Warn("清理剪贴板图片失败", "event", "clipboard.image_cleanup_failed", "error", err)
 	}
 }
@@ -155,7 +181,13 @@ func (s *ClipboardService) cleanupOrphanImages() {
 			retained[entry.ID+".png"] = true
 		}
 	}
-	files, err := os.ReadDir(s.imageDir)
+	root, err := s.openImageRoot()
+	if err != nil {
+		slog.Warn("检查剪贴板图片失败", "event", "clipboard.image_cleanup_failed", "error", err)
+		return
+	}
+	defer root.Close()
+	files, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
 		slog.Warn("检查剪贴板图片失败", "event", "clipboard.image_cleanup_failed", "error", err)
 		return

@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"errors"
 	"io"
 	"math"
@@ -28,6 +29,10 @@ func NewUploadHandler(files *service.FileService) *UploadHandler {
 
 // 初始化分块上传
 func (h *UploadHandler) UploadInit(c *gin.Context) {
+	h.UploadInitForOwner(c, nil)
+}
+
+func (h *UploadHandler) UploadInitForOwner(c *gin.Context, owner context.Context) {
 	var req model.UploadInitRequest
 	if err := BindLimitedJSON(c, &req, 64*1024); err != nil {
 		invalidJSON(c, err, "INVALID_UPLOAD", "无效的上传请求")
@@ -38,9 +43,9 @@ func (h *UploadHandler) UploadInit(c *gin.Context) {
 		return
 	}
 
-	session, err := h.files.InitSession(model.InitRequest{
+	session, err := h.files.InitSessionForOwner(model.InitRequest{
 		Filename: req.Filename, RelativePath: req.RelativePath, TotalSize: *req.TotalSize,
-	})
+	}, owner)
 	if err != nil {
 		uploadError(c, err)
 		return
@@ -86,7 +91,10 @@ func (h *UploadHandler) UploadChunk(c *gin.Context) {
 func (h *UploadHandler) writeChunk(c *gin.Context, id string, index int, body io.Reader) {
 	withUploadSession(c, id)
 	logging.WithRequestFields(c, "chunk_index", index)
-	count, err := h.files.WriteChunk(id, index, body)
+	controller := http.NewResponseController(c.Writer)
+	count, err := h.files.WriteChunkInterruptible(id, index, body, func() {
+		_ = controller.SetReadDeadline(time.Now())
+	})
 	if err != nil {
 		uploadError(c, err)
 		return

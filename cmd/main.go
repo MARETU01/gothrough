@@ -98,12 +98,17 @@ func serve(ctx context.Context, settings *config.Settings) error {
 		return err
 	}
 	defer paths.Close()
-	clipboardService, err := service.NewClipboardService(paths.ClipboardDir, settings.Clipboard.Image)
+	var clipboardService *service.ClipboardService
+	clipboardRoot, err := paths.OpenClipboardRoot()
+	if err == nil {
+		defer clipboardRoot.Close()
+		clipboardService, err = service.NewClipboardServiceWithRoot(clipboardRoot, settings.Clipboard.Image)
+	}
 	if err != nil {
 		slog.Error("剪贴板存储不可用", "event", "clipboard.unavailable", "error", err)
 	}
 	cleanupCtx, stopCleanup := context.WithCancel(ctx)
-	files := service.NewFileService(paths.UploadDir, paths.TempDir)
+	files := service.NewFileServiceWithRoots(paths.UploadRoot, paths.TempRoot)
 	defer files.Close()
 	cleanupDone := make(chan struct{})
 	go func() {

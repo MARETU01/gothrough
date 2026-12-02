@@ -14,7 +14,8 @@ vi.mock('@/services/files', async importOriginal => ({
   listFiles: vi.fn(async (signal, etag, query) => browserResponse(await listSource(signal, etag, query), query)), deleteSelection: vi.fn(), getFilePreview: vi.fn(), getDiskInfo: vi.fn(),
 }));
 
-type FileFixture = Omit<Partial<FileListData>, 'files'> & DiskInfo & { files: (UploadedFile & { folder?: boolean; label?: string })[]; total_size_display: string };
+type FileFixture = Omit<Partial<FileListData>, 'files'> & DiskInfo & { files: (UploadedFile & { folder?: boolean; label?: string; delete_version?: string })[]; total_size_display: string };
+const deleteVersion = 'a'.repeat(64);
 
 // The test server owns directory resolution and pagination; the component only
 // receives complete browser responses, never full-list compatibility payloads.
@@ -32,9 +33,9 @@ function browserResponse(source: FileFixture | { notModified: true; etag?: strin
   const keyword = requested.search.toLowerCase();
   const files = source.files.filter(file => keyword ? file.name.toLowerCase().includes(keyword)
     : file.name.startsWith(prefix) && !file.name.slice(prefix.length).includes('/'))
-    .map(file => ({ ...file, folder: false, label: keyword ? file.name : file.name.slice(prefix.length) }));
+    .map(file => ({ delete_version: deleteVersion, ...file, folder: false, label: keyword ? file.name : file.name.slice(prefix.length) }));
   if (!keyword) for (const name of folders) if (name.startsWith(prefix) && !name.slice(prefix.length).includes('/')) {
-    files.push({ name, label: name.slice(prefix.length), folder: true, size: 0, size_display: '—', mtime: '' });
+    files.push({ name, label: name.slice(prefix.length), folder: true, size: 0, size_display: '—', mtime: '', delete_version: deleteVersion });
   }
   if (requested.sort === 'size_desc') files.sort((a,b) => b.size - a.size);
   if (requested.sort.startsWith('mtime_')) files.sort((a,b) => (Date.parse(a.mtime) - Date.parse(b.mtime)) * (requested.sort === 'mtime_asc' ? 1 : -1));
@@ -188,13 +189,60 @@ it('confirms deletion, restores focus on cancel, and retains only failed items f
   await act(async () => { fireEvent.click(trigger); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除' })); });
   await screen.findByText('已删除 1 项');
-  expect(deleteSelection).toHaveBeenCalledWith([{ path: '文件 01.txt', folder: false }, { path: '文件 02.txt', folder: false }], expect.any(AbortSignal));
+  expect(deleteSelection).toHaveBeenCalledWith([{ path: '文件 01.txt', folder: false, delete_version: deleteVersion }, { path: '文件 02.txt', folder: false, delete_version: deleteVersion }], expect.any(AbortSignal));
   expect(screen.queryByRole('checkbox', { name: '选择 文件 01.txt' })).toBeNull();
   expect((screen.getByRole('checkbox', { name: '选择 文件 02.txt' }) as HTMLInputElement).checked).toBe(true);
   expect(screen.getByText('已选 1 项')).toBeTruthy();
   expect(screen.getByRole('alert').textContent).toContain('1 项删除失败');
   expect(screen.queryByText('private fallback')).toBeNull();
   await waitFor(() => expect(document.activeElement).toBe(screen.getByRole('button', { name: '删除所选' })));
+});
+
+it('refreshes and requires a fresh single-file confirmation on a selection conflict', async () => {
+  const name = '文件 01.txt';
+  openPage();
+  fireEvent.click(await screen.findByRole('button', { name: '删除 ' + name }));
+  const refreshed = makeData();
+  const newVersion = 'b'.repeat(64);
+  refreshed.files[0].delete_version = newVersion;
+  listSource.mockResolvedValue(refreshed);
+  vi.mocked(deleteSelection).mockResolvedValueOnce({ results: [{ path: name, deleted: false, code: 'SELECTION_CHANGED' }] });
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 ' + name })); });
+  expect(deleteSelection).toHaveBeenNthCalledWith(1, [{ path: name, folder: false, delete_version: deleteVersion }], expect.any(AbortSignal));
+  expect(screen.getByRole('alert').textContent).toContain('重新选择并确认');
+  expect(screen.queryByRole('button', { name: '确认删除 ' + name })).toBeNull();
+  expect(listFiles).toHaveBeenLastCalledWith(expect.any(AbortSignal), undefined, expect.objectContaining({ refresh: true }));
+  fireEvent.click(screen.getByRole('button', { name: '删除 ' + name }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 ' + name })); });
+  expect(deleteSelection).toHaveBeenNthCalledWith(2, [{ path: name, folder: false, delete_version: newVersion }], expect.any(AbortSignal));
+});
+
+it('drops conflicting bulk choices while preserving the other failures for retry', async () => {
+  openPage();
+  fireEvent.click(await screen.findByRole('checkbox', { name: '选择 文件 01.txt' }));
+  fireEvent.click(screen.getByRole('checkbox', { name: '选择 文件 02.txt' }));
+  vi.mocked(deleteSelection).mockResolvedValueOnce({ results: [
+    { path: '文件 01.txt', deleted: false, code: 'SELECTION_CHANGED' },
+    { path: '文件 02.txt', deleted: false, code: 'FOLDER_BUSY' },
+  ] });
+  fireEvent.click(screen.getByRole('button', { name: '删除所选' }));
+  await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除' })); });
+  expect(screen.getByRole('checkbox', { name: '选择 文件 01.txt' })).toHaveProperty('checked', false);
+  expect(screen.getByRole('checkbox', { name: '选择 文件 02.txt' })).toHaveProperty('checked', true);
+  expect(screen.getByText(/文件 01.txt: .*重新选择并确认/)).toBeTruthy();
+});
+
+it('allows downloads from an older listing while disabling unguarded deletes', async () => {
+  const data = makeData();
+  data.files[0].delete_version = undefined;
+  listSource.mockResolvedValue(data);
+  openPage();
+  const name = '文件 01.txt';
+  expect(await screen.findByRole('button', { name: '删除 ' + name })).toHaveProperty('disabled', true);
+  fireEvent.click(screen.getByRole('checkbox', { name: '选择 ' + name }));
+  expect(screen.getByRole('button', { name: '删除所选' })).toHaveProperty('disabled', true);
+  expect(screen.getByRole('link', { name: '下载 ZIP' })).toBeTruthy();
+  expect(deleteSelection).not.toHaveBeenCalled();
 });
 
 it('includes folder contents in confirmed bulk deletion and resets selection through history', async () => {
@@ -214,7 +262,7 @@ it('includes folder contents in confirmed bulk deletion and resets selection thr
   expect(screen.getByText(/所选文件夹及其全部内容/)).toBeTruthy();
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除' })); });
   await screen.findByText('已删除 1 项');
-  expect(deleteSelection).toHaveBeenCalledWith([{ path: 'doc', folder: true }], expect.any(AbortSignal));
+  expect(deleteSelection).toHaveBeenCalledWith([{ path: 'doc', folder: true, delete_version: deleteVersion }], expect.any(AbortSignal));
 });
 
 it('pauses polling while selecting and resumes after clearing the selection', async () => {
@@ -345,7 +393,7 @@ it('opens a linked folder and returns to its surviving parent when its last file
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '删除 doc/sub/last.txt' })); });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 doc/sub/last.txt' })); });
   await screen.findByText('keep.txt');
-  expect(deleteSelection).toHaveBeenCalledWith([{ path: 'doc/sub/last.txt', folder: false }], expect.any(AbortSignal));
+  expect(deleteSelection).toHaveBeenCalledWith([{ path: 'doc/sub/last.txt', folder: false, delete_version: deleteVersion }], expect.any(AbortSignal));
   expect(screen.getByRole('button', { name: 'doc' }).getAttribute('aria-current')).toBe('page');
   expect(screen.queryByText('last.txt')).toBeNull();
 });
@@ -383,7 +431,7 @@ it('requires confirmation, encodes download paths, and clamps the page after del
   expect(screen.queryByRole('alertdialog')).toBeNull();
   listSource.mockResolvedValue({ ...data, files: data.files.slice(0, 20) });
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: '确认删除 文件 21.txt' })); });
-  await waitFor(() => expect(deleteSelection).toHaveBeenCalledWith([{ path: '文件 21.txt', folder: false }], expect.any(AbortSignal)));
+  await waitFor(() => expect(deleteSelection).toHaveBeenCalledWith([{ path: '文件 21.txt', folder: false, delete_version: deleteVersion }], expect.any(AbortSignal)));
   await screen.findByText('文件 01.txt');
   expect(screen.queryByText('文件 21.txt')).toBeNull();
   expect(screen.queryByRole('navigation', { name: '文件列表分页' })).toBeNull();
@@ -659,7 +707,7 @@ for (const results of [
     expect(alert.textContent).not.toContain('private fallback');
     expect(screen.getByText('文件 01.txt')).toBeTruthy();
     expect(screen.queryByText('已删除 文件 01.txt')).toBeNull();
-    expect(deleteSelection).toHaveBeenCalledWith([{ path: '文件 01.txt', folder: false }], expect.any(AbortSignal));
+    expect(deleteSelection).toHaveBeenCalledWith([{ path: '文件 01.txt', folder: false, delete_version: deleteVersion }], expect.any(AbortSignal));
     expect(listFiles).toHaveBeenCalledTimes(1);
   });
 }

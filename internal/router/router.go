@@ -1,6 +1,7 @@
 package router
 
 import (
+	"context"
 	"log/slog"
 
 	"github.com/MARETU01/gothrough/internal/config"
@@ -36,7 +37,11 @@ func SetupRouter(h *handler.UploadHandler, files *handler.FileHandler, clipboard
 	downloads := handler.DownloadLimits(handler.MaxConcurrentDownloads, handler.DownloadIdleTimeout)
 	archives := handler.DownloadLimits(2, handler.DownloadIdleTimeout)
 	{
-		api.POST("/upload/init", h.UploadInit)
+		api.POST("/upload/init", func(c *gin.Context) {
+			value, _ := c.Get(uploadOwnerContext)
+			owner, _ := value.(context.Context)
+			h.UploadInitForOwner(c, owner)
+		})
 		api.POST("/upload/chunk", h.UploadChunk)
 		api.GET("/upload/status/:session_id", h.UploadStatus)
 		api.POST("/upload/complete", h.UploadComplete)

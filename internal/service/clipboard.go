@@ -33,6 +33,7 @@ var (
 type ClipboardService struct {
 	mu            sync.RWMutex
 	path          string
+	root          *os.Root
 	entries       []model.ClipboardEntry
 	body          string
 	etag          string
@@ -47,7 +48,15 @@ func NewClipboardService(dir string, options ...config.ClipboardImageSettings) (
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		return nil, err
 	}
-	s := &ClipboardService{path: filepath.Join(dir, "history.json"), entries: []model.ClipboardEntry{}}
+	return newClipboardService(dir, nil, options)
+}
+
+func NewClipboardServiceWithRoot(root *os.Root, options ...config.ClipboardImageSettings) (*ClipboardService, error) {
+	return newClipboardService(root.Name(), root, options)
+}
+
+func newClipboardService(dir string, root *os.Root, options []config.ClipboardImageSettings) (*ClipboardService, error) {
+	s := &ClipboardService{root: root, path: filepath.Join(dir, "history.json"), entries: []model.ClipboardEntry{}}
 	s.imageDir = filepath.Join(dir, "images")
 	s.imageSettings = config.DefaultClipboardImageSettings()
 	if len(options) > 0 && options[0] != (config.ClipboardImageSettings{}) {
@@ -58,10 +67,18 @@ func NewClipboardService(dir string, options ...config.ClipboardImageSettings) (
 	}
 	s.imageSlot = make(chan struct{}, 1)
 	s.thumbnails = make(map[string][]byte)
-	if err := os.MkdirAll(s.imageDir, 0700); err != nil {
+	if root == nil {
+		var err error
+		root, err = openDirectoryRoot(dir)
+		if err != nil {
+			return nil, err
+		}
+		defer root.Close()
+	}
+	if err := root.MkdirAll("images", 0700); err != nil {
 		return nil, err
 	}
-	f, err := os.Open(s.path)
+	f, _, err := openRegularFile(root, "history.json")
 	if errors.Is(err, os.ErrNotExist) {
 		s.updateSnapshot()
 		// No committed history means every owned image is unreferenced.
@@ -204,7 +221,11 @@ func (s *ClipboardService) commit(next []model.ClipboardEntry) error {
 }
 
 func (s *ClipboardService) save(entries []model.ClipboardEntry) error {
-	return writeClipboardFile(s.path, ".history-*.tmp", func(writer io.Writer) error {
+	write := func(writer io.Writer) error {
 		return json.NewEncoder(writer).Encode(entries)
-	})
+	}
+	if s.root != nil {
+		return writeClipboardRootFile(s.root, "history.json", ".history-*.tmp", write)
+	}
+	return writeClipboardFile(s.path, ".history-*.tmp", write)
 }

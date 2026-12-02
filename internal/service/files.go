@@ -29,39 +29,46 @@ func (s *FileService) OpenFile(filename string) (*os.File, os.FileInfo, error) {
 	if rel == "" {
 		return nil, nil, ErrFileInaccessible
 	}
-	root, err := os.OpenRoot(s.uploadDir)
+	root, err := s.openUploadRoot()
 	if err != nil {
 		return nil, nil, err
 	}
 	defer root.Close()
-	file, err := root.Open(rel)
+	file, err := root.OpenFile(rel, rootReadFlags, 0)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%w: %w", ErrFileInaccessible, err)
 	}
-	info, err := file.Stat()
-	if err != nil {
-		file.Close()
-		return nil, nil, err
-	}
-	if !info.Mode().IsRegular() {
-		file.Close()
-		return nil, nil, ErrFileInaccessible
-	}
-	return file, info, nil
+	return checkRegularFile(file)
 }
 
 func (s *FileService) ListFiles() ([]model.FileInfo, int64, error) {
+	return s.scanFiles(nil)
+}
+
+func (s *FileService) scanFiles(directories map[string][2]uint64) ([]model.FileInfo, int64, error) {
 	entries := []model.FileInfo{}
 	var totalSize int64
 
-	err := filepath.WalkDir(s.uploadDir, func(path string, f fs.DirEntry, err error) error {
+	root, err := s.openUploadRoot()
+	if errors.Is(err, os.ErrNotExist) {
+		return entries, totalSize, nil
+	}
+	if err != nil {
+		return nil, 0, err
+	}
+	defer root.Close()
+	err = fs.WalkDir(root.FS(), ".", func(name string, f fs.DirEntry, err error) error {
 		if err != nil {
 			if os.IsNotExist(err) {
 				return nil // A concurrent deletion should not fail the entire listing.
 			}
 			return err
 		}
-		if f.IsDir() || !f.Type().IsRegular() {
+		if f.IsDir() {
+			if directories == nil || name == "." {
+				return nil
+			}
+		} else if !f.Type().IsRegular() {
 			return nil
 		}
 		info, err := f.Info()
@@ -71,16 +78,18 @@ func (s *FileService) ListFiles() ([]model.FileInfo, int64, error) {
 			}
 			return err
 		}
-		rel, err := filepath.Rel(s.uploadDir, path)
-		if err != nil {
-			return err
+		id := observedDeleteIdentity(root, name, info)
+		if f.IsDir() {
+			directories[name] = id
+			return nil
 		}
 		entries = append(entries, model.FileInfo{
-			Name:        filepath.ToSlash(rel),
+			Name:        name,
 			Size:        info.Size(),
 			SizeDisplay: utils.FormatFileSize(info.Size()),
 			Mtime:       info.ModTime().Format(time.RFC3339Nano),
 			ModifiedAt:  info.ModTime().UTC(),
+			ObservedID:  id,
 		})
 		totalSize += info.Size()
 		return nil

@@ -9,8 +9,9 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func linkInto(source string, directory *os.File, name string) error {
-	err := unix.Linkat(unix.AT_FDCWD, source, int(directory.Fd()), name, 0)
-	runtime.KeepAlive(directory)
+func linkBetweenDirectories(_ *os.File, source, target *os.File, name, targetName string) error {
+	err := unix.Linkat(int(source.Fd()), name, int(target.Fd()), targetName, 0)
+	runtime.KeepAlive(source)
+	runtime.KeepAlive(target)
 	return err
 }

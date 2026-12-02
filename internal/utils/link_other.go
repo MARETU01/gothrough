@@ -4,6 +4,6 @@ package utils
 
 import "os"
 
-func linkInto(source string, directory *os.File, name string) error {
+func linkBetweenDirectories(_, _, _ *os.File, _, _ string) error {
 	return ErrHardlinkUnsupported
 }

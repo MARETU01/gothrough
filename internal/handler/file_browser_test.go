@@ -3,7 +3,11 @@ package handler_test
 import (
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
+
+	"github.com/MARETU01/gothrough/internal/service"
 )
 
 func TestBrowserQueryValidationAndETags(t *testing.T) {
@@ -31,5 +35,30 @@ func TestBrowserQueryValidationAndETags(t *testing.T) {
 		if res := read(query, ""); res.Code != 400 {
 			t.Errorf("query %q: got %d", query, res.Code)
 		}
+	}
+}
+
+func TestBrowserUnrelatedSaveKeepsQueryValidator(t *testing.T) {
+	files, h := setup(t)
+	for _, name := range []string{"visible.txt", "other.txt"} {
+		if err := os.WriteFile(filepath.Join(h.uploadDir, name), []byte("old"), 0600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	first := httptest.NewRecorder()
+	h.ServeHTTP(first, httptest.NewRequest(http.MethodGet, "/api/files?q=visible.txt", nil))
+	tag := first.Header().Get("ETag")
+	if first.Code != 200 || tag == "" {
+		t.Fatalf("initial listing: %d %s", first.Code, first.Body)
+	}
+	if _, err := files.SaveText("other.txt", service.TextVersion([]byte("old")), "new"); err != nil {
+		t.Fatal(err)
+	}
+	read := httptest.NewRequest(http.MethodGet, "/api/files?q=visible.txt", nil)
+	read.Header.Set("If-None-Match", tag)
+	response := httptest.NewRecorder()
+	h.ServeHTTP(response, read)
+	if response.Code != 304 || response.Header().Get("ETag") != tag {
+		t.Fatalf("unrelated save changed validator: %d %s", response.Code, response.Body)
 	}
 }

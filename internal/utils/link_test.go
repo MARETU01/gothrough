@@ -38,8 +38,17 @@ func TestLinkIntoPinsDestinationAcrossReplacement(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer parent.Close()
-	source := filepath.Join(dir, "payload")
-	if err := os.WriteFile(source, []byte("content"), 0600); err != nil {
+	source, err := root.Open(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer source.Close()
+	file, err := root.OpenFile("payload", os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	if _, err := file.WriteString("content"); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.Rename(destination, destination+"-original"); err != nil {
@@ -47,7 +56,7 @@ func TestLinkIntoPinsDestinationAcrossReplacement(t *testing.T) {
 	}
 	directoryLink(t, outside, destination)
 	defer os.Remove(destination)
-	if err := LinkInto(source, parent, "published.txt"); err != nil {
+	if err := LinkBetweenDirectories(file, source, parent, "payload", "published.txt"); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(outside, "published.txt")); !os.IsNotExist(err) {
@@ -57,11 +66,11 @@ func TestLinkIntoPinsDestinationAcrossReplacement(t *testing.T) {
 	if data, err := os.ReadFile(path); err != nil || string(data) != "content" {
 		t.Fatalf("publication: %q %v", data, err)
 	}
-	if err := LinkInto(source, parent, "published.txt"); !errors.Is(err, os.ErrExist) {
+	if err := LinkBetweenDirectories(file, source, parent, "payload", "published.txt"); !errors.Is(err, os.ErrExist) {
 		t.Fatalf("existing file overwritten: %v", err)
 	}
 	for _, name := range []string{"", ".", "../escape"} {
-		if err := LinkInto(source, parent, name); !errors.Is(err, os.ErrInvalid) {
+		if err := LinkBetweenDirectories(file, source, parent, "payload", name); !errors.Is(err, os.ErrInvalid) {
 			t.Fatalf("invalid name %q: %v", name, err)
 		}
 	}
@@ -77,7 +86,12 @@ func TestStorageProbeRejectsEscapingParent(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer root.Close()
-	if err := CheckStorageInRoot(temp, root, "escape"); err == nil {
+	tempRoot, err := os.OpenRoot(temp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer tempRoot.Close()
+	if err := CheckStorageInRoot(tempRoot, root, "escape"); err == nil {
 		t.Fatal("accepted escaping parent")
 	}
 	for _, directory := range []string{temp, outside} {

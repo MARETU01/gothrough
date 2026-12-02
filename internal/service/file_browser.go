@@ -19,8 +19,9 @@ type BrowserQuery struct {
 
 type BrowserEntry struct {
 	model.FileInfo
-	Folder bool   `json:"folder"`
-	Label  string `json:"label"`
+	Folder        bool          `json:"folder"`
+	Label         string        `json:"label"`
+	DeleteVersion DeleteVersion `json:"delete_version,omitempty"`
 }
 
 type BrowserPage struct {
@@ -66,14 +67,18 @@ func newBrowserIndex(files []model.FileInfo) *browserIndex {
 }
 
 func (s *FileService) FileBrowserSnapshot(query BrowserQuery) (BrowserPage, uint64, error) {
-	s.listingMu.Lock()
-	if err := s.refreshListingLocked(); err != nil {
-		s.listingMu.Unlock()
+	listing, err := s.loadListing(false)
+	if err != nil {
 		return BrowserPage{}, 0, err
 	}
-	listing := s.listing
+	s.listingMu.Lock()
 	if listing.browser == nil {
-		listing.browser = newBrowserIndex(listing.files)
+		s.listingMu.Unlock()
+		index := newBrowserIndex(listing.files)
+		s.listingMu.Lock()
+		if listing.browser == nil {
+			listing.browser = index
+		}
 	}
 	index := listing.browser
 	if cached, ok := index.pages[query]; ok {
@@ -142,6 +147,20 @@ func (s *FileService) FileBrowserSnapshot(query BrowserQuery) (BrowserPage, uint
 	result := BrowserPage{Files: entries[start:min(start+pageSize, len(entries))], Directory: directory,
 		Total: len(entries), FolderCount: folderCount, TotalFiles: len(listing.files), Page: page,
 		PageSize: pageSize, TotalPages: totalPages, TotalSizeDisplay: utils.FormatFileSize(listing.totalSize)}
+	for i := range result.Files {
+		entry := &result.Files[i]
+		observedID := entry.ObservedID
+		if entry.Folder {
+			var found bool
+			observedID, found = listing.directories[entry.Name]
+			if !found {
+				continue // The scan saw descendants but could not verify this directory.
+			}
+		}
+		if observedID != [2]uint64{} {
+			entry.DeleteVersion = s.deleteVersion(listing.deleteRevisions, entry.Name, entry.Folder, entry.Size, entry.ModifiedAt, observedID)
+		}
+	}
 	s.listingMu.Lock()
 	if s.listing == listing {
 		// Bound query caches even when users enter many different searches.

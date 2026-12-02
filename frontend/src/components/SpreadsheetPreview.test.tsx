@@ -2,8 +2,9 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
+import { EditorDraftContext, type EditorDraft } from '@/contexts/EditorDraftContext';
 import { EditorDraftProvider } from '@/contexts/EditorDraftProvider';
-import { getSpreadsheetPreview, getSpreadsheetSaveStatus, saveSpreadsheetOperation, type SpreadsheetSaveResult, type SpreadsheetPreview as Workbook } from '@/services/files';
+import { getSpreadsheetPreview, getSpreadsheetSaveStatus, saveSpreadsheetOperation, type SpreadsheetChange, type SpreadsheetSaveResult, type SpreadsheetPreview as Workbook } from '@/services/files';
 import SpreadsheetPreview from './SpreadsheetPreview';
 import { AxiosError } from 'axios';
 import { useState } from 'react';
@@ -14,14 +15,60 @@ const fixture = (): Workbook => ({ kind: 'spreadsheet', mime_type: 'application/
   { name: '预算', rows: 1, columns: 1, read_only: false, cells: { A1: { value: 'other', raw: 'other', type: 'text' } } },
 ] });
 
-function openPreview() {
+function openPreview(draft?: EditorDraft) {
   const onClose = vi.fn();
   const router = createMemoryRouter([{ path: '/files', element: <SpreadsheetPreview name="book.xlsx" onClose={onClose} /> }, { path: '/other', element: <p>other page</p> }], { initialEntries: ['/files'] });
-  const view = render(<EditorDraftProvider><RouterProvider router={router} /></EditorDraftProvider>);
+  const preview = <RouterProvider router={router} />;
+  const view = render(draft
+    ? <EditorDraftContext.Provider value={{ draft, remember: vi.fn(), discard: vi.fn() }}>{preview}</EditorDraftContext.Provider>
+    : <EditorDraftProvider>{preview}</EditorDraftProvider>);
   return { router, onClose, ...view };
 }
 beforeEach(() => { vi.mocked(getSpreadsheetPreview).mockResolvedValue(fixture()); vi.mocked(getSpreadsheetSaveStatus).mockResolvedValue({ status: 'unknown' }); });
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
+
+it.each(['button', 'shortcut'])('enforces the actual JSON byte limit for the save %s', async method => {
+  const book = fixture();
+  book.version = 'a'.repeat(64);
+  const escaped = '"\\\n'.repeat(5459) + '中😀';
+  const changes: SpreadsheetChange[] = Array.from({ length: 15 }, (_, index) => ({
+    sheet: 'Sheet1', cell: 'A' + (40 + index), type: 'text', value: escaped,
+  }));
+  const last: SpreadsheetChange = { sheet: 'Sheet1', cell: 'A55', type: 'text', value: '' };
+  changes.push(last);
+  const encode = (operationID: string, edits: readonly SpreadsheetChange[]) => new TextEncoder().encode(JSON.stringify({
+    operation_id: operationID, version: book.version, changes: edits,
+  })).byteLength;
+  const exampleID = '00000000-0000-4000-8000-000000000000';
+  const remaining = 512 * 1024 - encode(exampleID, changes);
+  const exact = '"'.repeat(Math.floor(remaining / 2)) + 'x'.repeat(remaining % 2);
+  last.value = exact + 'x';
+  expect(encode(exampleID, changes)).toBe(512 * 1024 + 1);
+  openPreview({ kind: 'spreadsheet', name: 'book.xlsx', info: book, text: '', changes });
+  const save = screen.getByRole('button', { name: /^保存$/ }) as HTMLButtonElement;
+  const input = screen.getByLabelText('单元格内容') as HTMLTextAreaElement;
+  const warning = /保存请求超过 512 KiB/;
+  fireEvent.change(screen.getByLabelText('单元格地址'), { target: { value: last.cell } });
+  expect(screen.getByText(warning)).toBeTruthy();
+  expect(save.disabled).toBe(true);
+  fireEvent.click(save);
+  fireEvent.keyDown(input, { key: 's', ctrlKey: true });
+  expect(saveSpreadsheetOperation).not.toHaveBeenCalled();
+  expect(input.value).toBe(last.value);
+
+  fireEvent.click(screen.getByRole('button', { name: '撤销 Sheet1!A55 的修改' }));
+  expect(screen.queryByText(warning)).toBeNull();
+  expect(save.disabled).toBe(false);
+  fireEvent.change(input, { target: { value: exact } });
+  expect(save.disabled).toBe(false);
+  vi.mocked(saveSpreadsheetOperation).mockResolvedValue({ status: 'saved', version: book.version, preview: book });
+  if (method === 'shortcut') fireEvent.keyDown(input, { key: 's', ctrlKey: true });
+  else fireEvent.click(save);
+  await screen.findByText('文件已保存');
+  expect(saveSpreadsheetOperation).toHaveBeenCalledOnce();
+  const attempt = vi.mocked(saveSpreadsheetOperation).mock.calls[0][1];
+  expect(encode(attempt.id, attempt.changes)).toBe(512 * 1024);
+});
 
 it('moves grid focus across page boundaries and opens the focused cell with Enter', async () => {
   openPreview();
@@ -199,7 +246,7 @@ it('keeps uncertain edits locked and retries exactly the original operation afte
   vi.mocked(saveSpreadsheetOperation).mockResolvedValue({ status: 'saved', version: 'v2', preview: latest });
   fireEvent.click(screen.getByRole('button', { name: '确认保存结果' }));
   await screen.findByText('文件已保存');
-  expect(saveSpreadsheetOperation).toHaveBeenLastCalledWith('book.xlsx', original);
+  expect(vi.mocked(saveSpreadsheetOperation).mock.lastCall?.[1]).toBe(original);
   expect(saveSpreadsheetOperation).toHaveBeenCalledTimes(2);
 });
 

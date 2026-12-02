@@ -71,7 +71,7 @@ export default function FilesPage() {
   const { data: disk, loading: diskLoading, error: diskError, backgroundError: diskBackgroundError, refresh: refreshDisk, cancel: cancelDisk, cancelBackground: cancelDiskBackground } =
     useRemoteData<DiskInfo | null>(getDiskInfo, null);
   const [notice, setNotice] = useState<Message>('');
-  const [confirming, setConfirming] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<BrowserEntry | null>(null);
   const [deleting, setDeleting] = useState<string | null>(null);
   const { draft: preservedDraft } = useEditorDraft();
   const [previewing, setPreviewing] = useState<string | null>(() => preservedDraft?.name ?? null);
@@ -190,7 +190,8 @@ export default function FilesPage() {
   }
 
   async function handleDelete(requested: FileBrowserEntry[], bulk = false) {
-    if (staleResults || deleteInProgress.current || !requested.length || (bulk ? !bulkConfirming : confirming !== requested[0].name)) return;
+    if (staleResults || deleteInProgress.current || !requested.length || requested.some(entry => !entry.delete_version) ||
+      (bulk ? !bulkConfirming : confirming !== requested[0])) return;
     const entries = [...requested];
     const name = entries[0].name;
     if (!bulk) clearSelection();
@@ -202,24 +203,26 @@ export default function FilesPage() {
     setError(''); setNotice(''); setBulkFailures([]);
     cancel(); cancelDisk();
     try {
-      const response = await deleteSelection(entries.map(entry => ({ path: entry.name, folder: entry.folder })), controller.signal);
+      const response = await deleteSelection(entries.map(entry => ({ path: entry.name, folder: entry.folder, delete_version: entry.delete_version })), controller.signal);
       if (!mounted.current) return;
       const results = new Map(response.results.map(result => [result.path, result]));
       const failed = entries.filter(entry => !results.get(entry.name)?.deleted);
       const deleted = entries.filter(entry => results.get(entry.name)?.deleted);
+      const changed = (entry: BrowserEntry) => results.get(entry.name)?.code === 'SELECTION_CHANGED';
+      const hasChanges = failed.some(changed);
+      if (hasChanges) forceScan.current = true;
       if (bulk) {
-        setSelection({ scope: selectionScope, entries: failed });
+        setSelection({ scope: selectionScope, entries: failed.filter(entry => !changed(entry)) });
         setBulkConfirming(false);
         setBulkFailures(failed.map(entry => ({ name: entry.name, error: deletionFailure(results.get(entry.name)) })));
         if (deleted.length) setNotice(message('batch.deleted', { count: deleted.length }));
-        if (failed.length) setError(message('batch.failed', { count: failed.length }));
+        if (failed.length) setError(message(hasChanges ? 'batch.failedWithChange' : 'batch.failed', { count: failed.length }));
       } else {
         if (failed.length) {
           setError(message('files.deleteFailed', { name, error: deletionFailure(results.get(name)) }));
-          return;
-        }
+          if (!changed(entries[0])) return;
+        } else setNotice(message('files.deleted', { name }));
         setConfirming(null);
-        setNotice(message('files.deleted', { name }));
       }
       setData(previous => previous ? { ...previous, files: previous.files.filter(file => !deleted.some(entry =>
         file.name === entry.name || (entry.folder && file.name.startsWith(entry.name + '/')))) } : previous);
@@ -296,7 +299,7 @@ export default function FilesPage() {
         </div>
         {(backgroundError || diskBackgroundError) && <p className="files-sync-note" role="status">{t("自动更新暂不可用，已保留当前内容，将稍后重试。")}</p>}
         {data && <section aria-label={t("文件列表")} aria-busy={listingBusy}>
-          <FileSelectionBar names={selected.map(entry => entry.name)} pageNames={pageFiles.map(entry => entry.name)} disabled={listingBusy || resultActionsDisabled} confirming={bulkConfirming && !staleResults} busy={bulkDeleting}
+          <FileSelectionBar names={selected.map(entry => entry.name)} pageNames={pageFiles.map(entry => entry.name)} disabled={listingBusy || resultActionsDisabled} deleteDisabled={selected.some(entry => !entry.delete_version)} confirming={bulkConfirming && !staleResults} busy={bulkDeleting}
             onSelectAll={() => { stopBackground(); setConfirming(null); setBulkFailures([]); if (bulkFailures.length) setError(''); setSelection({ scope: selectionScope, entries: [...pageFiles] }); }}
             onClear={clearSelection} onRequest={() => { stopBackground(); setConfirming(null); setBulkConfirming(true); }}
             onCancel={() => setBulkConfirming(false)} onConfirm={() => void handleDelete(selected, true)} />
@@ -310,7 +313,7 @@ export default function FilesPage() {
               <td role="cell">{file.folder ? <div className="files-action-controls"><Button asChild variant="outline"><a href={staleResults ? undefined : downloadSelectionUrl([file.name])} role={staleResults ? 'link' : undefined} aria-disabled={staleResults || undefined} download aria-label={t('folders.download', { name: file.name })}><Download aria-hidden="true" />{t('folders.zip')}</a></Button></div> : <div className="files-row-actions"><div className="files-action-controls">
                 <Button type="button" variant="outline" aria-label={t('preview.open', { name: file.name })} disabled={resultActionsDisabled} onClick={event => { event.currentTarget.focus(); stopBackground(); setBulkConfirming(false); setPreviewing(file.name); }}>{t('preview.button')}</Button>
                 <Button asChild variant="outline"><a href={staleResults ? undefined : downloadFileUrl(file.name)} role={staleResults ? 'link' : undefined} aria-disabled={staleResults || undefined} download aria-label={t('files.download', { name: file.name })}><Download aria-hidden="true" />{t("下载")}</a></Button>
-                <DeleteAction confirming={confirming === file.name && !staleResults} disabled={resultActionsDisabled} busy={deleting === file.name} label={t('files.delete', { name: file.name })} confirmLabel={t('files.confirmDelete', { name: file.name })} onRequest={() => { stopBackground(); clearSelection(); setConfirming(file.name); }} onConfirm={() => void handleDelete([file])} onCancel={() => setConfirming(null)} />
+                <DeleteAction confirming={confirming?.name === file.name && !staleResults} disabled={resultActionsDisabled || !file.delete_version} busy={deleting === file.name} label={t('files.delete', { name: file.name })} confirmLabel={t('files.confirmDelete', { name: file.name })} onRequest={() => { stopBackground(); clearSelection(); setConfirming(file); }} onConfirm={() => { if (confirming?.name === file.name) void handleDelete([confirming]); }} onCancel={() => setConfirming(null)} />
               </div><div className="files-actions-sizing" aria-hidden="true">
                 <Button asChild variant="outline"><span>{t('preview.button')}</span></Button>
                 <Button asChild variant="outline"><span><Download aria-hidden="true" />{t('下载')}</span></Button>
