@@ -11,6 +11,7 @@ server:
     key_file: certs/server.key
   http3:
     enabled: false # Requires TLS and a UDP listener on server.port.
+    host: "" # Inherit the actual TCP listen address. Set an IP or hostname to bind UDP separately.
     advertised_port: 0 # Use server.port unless the public UDP port differs.
 
 auth:

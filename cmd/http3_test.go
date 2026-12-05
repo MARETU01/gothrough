@@ -48,12 +48,26 @@ func http3TestCertificate(t *testing.T) (config.TLSSettings, *x509.CertPool) {
 }
 
 func TestHTTP3SharesHTTPSStateAndReleasesListeners(t *testing.T) {
+	t.Run("inherited", func(t *testing.T) {
+		testHTTP3Transfer(t, "127.0.0.1", "")
+	})
+	t.Run("separate", func(t *testing.T) {
+		testHTTP3Transfer(t, "0.0.0.0", "127.0.0.1")
+	})
+}
+
+func testHTTP3Transfer(t *testing.T, tcpHost, udpHost string) {
+	t.Helper()
 	preserveLogger(t)
 	certificate, roots := http3TestCertificate(t)
+	advertisedPort := 9443
+	if udpHost != "" {
+		advertisedPort = 0
+	}
 	const password = "http3-test-fixture"
 	settings := &config.Settings{
-		Server: config.ServerSettings{Host: "127.0.0.1", TLS: certificate,
-			HTTP3: config.HTTP3Settings{Enabled: true, AdvertisedPort: 9443}},
+		Server: config.ServerSettings{Host: tcpHost, TLS: certificate,
+			HTTP3: config.HTTP3Settings{Enabled: true, Host: udpHost, AdvertisedPort: advertisedPort}},
 		Storage: config.StorageSettings{DataDir: t.TempDir()},
 		Auth:    config.AuthSettings{Password: password},
 		Logging: config.DefaultLoggingSettings(),
@@ -102,7 +116,12 @@ func TestHTTP3SharesHTTPSStateAndReleasesListeners(t *testing.T) {
 	}
 	h2Client := &http.Client{Transport: tcp, Jar: jar, Timeout: 5 * time.Second}
 	h3Client := &http.Client{Transport: udp, Jar: jar, Timeout: 5 * time.Second}
-	origin := "https://" + address
+	_, port, err := net.SplitHostPort(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	loopback := net.JoinHostPort("127.0.0.1", port)
+	origin := "https://" + loopback
 	request := func(client *http.Client, method, target, body, contentType, byteRange string, wantStatus, wantProtocol int) (*http.Response, []byte) {
 		t.Helper()
 		req, err := http.NewRequest(method, origin+target, strings.NewReader(body))
@@ -129,8 +148,27 @@ func TestHTTP3SharesHTTPSStateAndReleasesListeners(t *testing.T) {
 	}
 	request(h3Client, http.MethodGet, "/api/files", "", "", "", http.StatusUnauthorized, 3)
 	login, _ := request(h2Client, http.MethodPost, "/api/auth/login", `{"password":"`+password+`"}`, "application/json", "", http.StatusOK, 2)
-	if header := login.Header.Get("Alt-Svc"); !strings.Contains(header, `h3=":9443"`) {
+	wantPort := port
+	if advertisedPort != 0 {
+		wantPort = fmt.Sprint(advertisedPort)
+	}
+	if header := login.Header.Get("Alt-Svc"); !strings.Contains(header, `h3=":`+wantPort+`"`) {
 		t.Fatalf("TLS response advertised wrong UDP port: %q", header)
+	}
+	if udpHost != "" {
+		req, err := http.NewRequest(http.MethodGet, origin+"/api/files", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		req.Host = "192.0.2.1"
+		res, err := h2Client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		if header := res.Header.Get("Alt-Svc"); header != "" {
+			t.Fatalf("advertised HTTP/3 for a different origin IP: %q", header)
+		}
 	}
 	if cookies := login.Cookies(); len(cookies) != 2 || !cookies[0].Secure || !cookies[1].Secure {
 		t.Fatal("HTTPS did not set secure session and upload-owner cookies")
@@ -152,16 +190,42 @@ func TestHTTP3SharesHTTPSStateAndReleasesListeners(t *testing.T) {
 	}
 
 	stop()
+	if udpHost != "" && !strings.Contains(capture.data.String(), `"http3_address":"`+loopback+`"`) {
+		t.Fatalf("expected UDP to bind to %s separately from TCP at %s", loopback, address)
+	}
 	tcpListener, err := net.Listen("tcp", address)
 	if err != nil {
 		t.Fatalf("TCP listener was not released: %v", err)
 	}
 	defer tcpListener.Close()
-	udpListener, err := net.ListenPacket("udp", address)
+	udpListener, err := net.ListenPacket("udp", loopback)
 	if err != nil {
 		t.Fatalf("UDP listener was not released: %v", err)
 	}
 	defer udpListener.Close()
+}
+
+func TestHTTP3AdvertisementFollowsUDPAddress(t *testing.T) {
+	for _, tc := range []struct {
+		name, udpIP, localIP, host string
+		want                       bool
+	}{
+		{"matching domain origin", "192.0.2.1", "192.0.2.1", "files.example.test:8443", true},
+		{"different TCP interface", "192.0.2.1", "192.0.2.2", "files.example.test", false},
+		{"matching IPv6 origin", "2001:db8::1", "2001:db8::1", "[2001:db8::1]", true},
+		{"IPv4 wildcard", "0.0.0.0", "192.0.2.1", "192.0.2.1:8443", true},
+		{"IPv4 wildcard on IPv6", "0.0.0.0", "2001:db8::1", "files.example.test", false},
+		{"IPv6 wildcard", "::", "2001:db8::1", "[2001:db8::1]:8443", true},
+		{"IPv6 wildcard on IPv4", "::", "192.0.2.1", "files.example.test", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, "https://"+tc.host+"/", nil)
+			ctx := context.WithValue(r.Context(), http.LocalAddrContextKey, &net.TCPAddr{IP: net.ParseIP(tc.localIP)})
+			if got := canAdvertiseHTTP3(r.WithContext(ctx), net.ParseIP(tc.udpIP)); got != tc.want {
+				t.Errorf("canAdvertiseHTTP3 = %t, want %t", got, tc.want)
+			}
+		})
+	}
 }
 
 func TestHTTP3BindFailurePreservesTemporaryUploads(t *testing.T) {
@@ -173,8 +237,8 @@ func TestHTTP3BindFailurePreservesTemporaryUploads(t *testing.T) {
 	certificate, _ := http3TestCertificate(t)
 	dir := t.TempDir()
 	settings := &config.Settings{
-		Server: config.ServerSettings{Host: "127.0.0.1", Port: udp.LocalAddr().(*net.UDPAddr).Port, TLS: certificate,
-			HTTP3: config.HTTP3Settings{Enabled: true}},
+		Server: config.ServerSettings{Host: "0.0.0.0", Port: udp.LocalAddr().(*net.UDPAddr).Port, TLS: certificate,
+			HTTP3: config.HTTP3Settings{Enabled: true, Host: "127.0.0.1"}},
 		Storage: config.StorageSettings{DataDir: dir},
 		Logging: config.DefaultLoggingSettings(),
 	}

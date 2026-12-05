@@ -48,8 +48,9 @@ type TLSSettings struct {
 }
 
 type HTTP3Settings struct {
-	Enabled        bool `yaml:"enabled"`
-	AdvertisedPort int  `yaml:"advertised_port"`
+	Enabled        bool   `yaml:"enabled"`
+	Host           string `yaml:"host"`
+	AdvertisedPort int    `yaml:"advertised_port"`
 }
 
 func (s TLSSettings) LoadCertificate() (tls.Certificate, error) {
@@ -123,6 +124,9 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 	}
 	if value, ok := lookup("GOTHROUGH_HOST"); ok {
 		cfg.Server.Host = value
+	}
+	if value, ok := lookup("GOTHROUGH_HTTP3_HOST"); ok {
+		cfg.Server.HTTP3.Host = value
 	}
 	if value, ok := lookup("GOTHROUGH_ACCESS_PASSWORD"); ok {
 		cfg.Auth.Password = value
@@ -241,9 +245,11 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 	if cfg.Server.HTTP3.Enabled && !cfg.Server.TLS.Enabled {
 		return nil, fmt.Errorf("启用 HTTP/3 时必须同时启用 server.tls.enabled")
 	}
-	host := cfg.Server.Host
-	if strings.ContainsAny(host, " /\\\t\r\n[]") || (strings.Contains(host, ":") && net.ParseIP(host) == nil) {
-		return nil, fmt.Errorf("server.host 应仅包含主机名或 IP，不含协议、端口或方括号")
+	if err := validateHost("server.host", cfg.Server.Host); err != nil {
+		return nil, err
+	}
+	if err := validateHost("server.http3.host", cfg.Server.HTTP3.Host); err != nil {
+		return nil, err
 	}
 	for _, p := range []*string{&cfg.Server.TLS.CertFile, &cfg.Server.TLS.KeyFile} {
 		if *p != "" && !filepath.IsAbs(*p) {
@@ -256,4 +262,11 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 		}
 	}
 	return cfg, nil
+}
+
+func validateHost(field, host string) error {
+	if strings.ContainsAny(host, " /\\\t\r\n[]") || (strings.Contains(host, ":") && net.ParseIP(host) == nil) {
+		return fmt.Errorf("%s 应仅包含主机名或 IP，不含协议、端口或方括号", field)
+	}
+	return nil
 }

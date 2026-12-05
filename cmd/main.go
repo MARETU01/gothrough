@@ -86,9 +86,9 @@ func serve(ctx context.Context, settings *config.Settings) error {
 	defer listener.Close()
 	var udp net.PacketConn
 	if settings.Server.HTTP3.Enabled {
-		udp, err = net.ListenPacket("udp", listener.Addr().String())
+		udp, err = listenHTTP3(listener.Addr().(*net.TCPAddr), settings.Server.HTTP3.Host)
 		if err != nil {
-			return fmt.Errorf("监听 HTTP/3 UDP %s 失败: %w", listener.Addr(), err)
+			return err
 		}
 		defer udp.Close()
 	}
@@ -134,7 +134,11 @@ func serve(ctx context.Context, settings *config.Settings) error {
 	fields := []any{"event", "server.started", "protocol", protocol, "address", listener.Addr().String()}
 	var h3 *http3.Server
 	if udp != nil {
-		h3 = configureHTTP3(server, settings.Server.HTTP3.AdvertisedPort)
+		var udpIP net.IP
+		if settings.Server.HTTP3.Host != "" {
+			udpIP = udp.LocalAddr().(*net.UDPAddr).IP
+		}
+		h3 = configureHTTP3(server, settings.Server.HTTP3.AdvertisedPort, udpIP)
 		remaining++
 		go func() {
 			errorsCh <- fmt.Errorf("HTTP/3 UDP: %w", h3.Serve(udp))

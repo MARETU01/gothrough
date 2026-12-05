@@ -138,6 +138,10 @@ func TestInvalidSettings(t *testing.T) {
 		"TLS missing files":    {"GOTHROUGH_TLS_ENABLED": "true"},
 		"open browser invalid": {"GOTHROUGH_OPEN_BROWSER": "yes"},
 		"HTTP/3 requires TLS":  {"GOTHROUGH_HTTP3_ENABLED": "true"},
+		"HTTP/3 host URL":      {"GOTHROUGH_HTTP3_HOST": "https://localhost"},
+		"HTTP/3 host port":     {"GOTHROUGH_HTTP3_HOST": "localhost:8443"},
+		"HTTP/3 host brackets": {"GOTHROUGH_HTTP3_HOST": "[::1]"},
+		"HTTP/3 host space":    {"GOTHROUGH_HTTP3_HOST": "local host"},
 		"HTTP/3 invalid bool":  {"GOTHROUGH_HTTP3_ENABLED": "yes"},
 		"HTTP/3 invalid port":  {"GOTHROUGH_HTTP3_ADVERTISED_PORT": "udp"},
 		"HTTP/3 negative port": {"GOTHROUGH_HTTP3_ADVERTISED_PORT": "-1"},
@@ -168,6 +172,21 @@ func TestInvalidSettings(t *testing.T) {
 	}
 	if _, err := loadSettings("", root, root, envMap(map[string]string{"GOTHROUGH_CONFIG": "missing.yaml"})); err == nil {
 		t.Fatal("environment missing file silently ignored")
+	}
+}
+
+func TestHTTP3HostSettings(t *testing.T) {
+	root := t.TempDir()
+	path := putConfig(t, root, "server:\n  host: 127.0.0.1\n  http3:\n    host: udp.example.test\n")
+	cfg, err := loadSettings(path, root, root, envMap(nil))
+	if err != nil || cfg.Server.HTTP3.Host != "udp.example.test" {
+		t.Fatalf("HTTP/3 YAML host: %v %v", cfg, err)
+	}
+	for _, host := range []string{"", "0.0.0.0", "::", "::1", "192.0.2.1"} {
+		cfg, err := loadSettings(path, root, root, envMap(map[string]string{"GOTHROUGH_HTTP3_HOST": host}))
+		if err != nil || cfg.Server.HTTP3.Host != host || cfg.Server.Host != "127.0.0.1" {
+			t.Errorf("HTTP/3 host override %q: %v %v", host, cfg, err)
+		}
 	}
 }
 
