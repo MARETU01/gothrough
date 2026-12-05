@@ -3,6 +3,7 @@
 .idea
 .vscode
 release
+data
 uploads
 temp_uploads
 clipboard

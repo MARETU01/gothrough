@@ -21,8 +21,8 @@ auth:
   trusted_proxies: []
 
 storage:
-  # Relative to this config file; ".." keeps data beside the config/ directory.
-  data_dir: ..
+  # Relative to this config file; "../data" puts runtime files in a sibling data/ directory.
+  data_dir: ../data
 
 clipboard:
   image:

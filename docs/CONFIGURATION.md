@@ -69,7 +69,7 @@ server:
     cert_file: "certs/server.crt"
     key_file: "certs/server.key"
 storage:
-  data_dir: ".."
+  data_dir: "../data"
 ```
 
 Relative certificate paths are resolved from the directory containing the configuration file. In this example, they refer to `config/certs/server.crt` and `config/certs/server.key`. Certificates and private keys are not embedded in the executable, and `config/certs/` is excluded from Git. Set `server.port` to the desired port, such as 8443. The TCP listener uses that port for HTTP or HTTPS, and optional [HTTP/3](#http3) listens on the same UDP port.
@@ -82,7 +82,7 @@ The `logging` section controls log levels, text or JSON format, successful-reque
 
 ## Data Directory
 
-`storage.data_dir` specifies the data root, containing `uploads/`, `temp_uploads/`, and `clipboard/`. Relative paths are resolved from the configuration file's directory. When no configuration file is loaded, relative paths supplied through environment variables are resolved from the working directory. The default configuration uses `".."`, placing development data in the project root and packaged application data in `release/`.
+`storage.data_dir` specifies the data root, containing `uploads/`, `temp_uploads/`, `clipboard/`, and `.gothrough.lock`. Relative paths are resolved from the configuration file's directory. When no configuration file is loaded, relative paths supplied through environment variables are resolved from the working directory. The default configuration uses `"../data"`, placing development data in the project's `data/` directory, local build data in `release/data/`, and packaged application data in `data/` beside the executable.
 
 If neither the configuration file nor the environment specifies a data directory, the executable's directory is used. When using `go run`, set a data directory through configuration or the environment to avoid writing beside the temporary executable. Empty or whitespace-only data directory values are rejected.
 

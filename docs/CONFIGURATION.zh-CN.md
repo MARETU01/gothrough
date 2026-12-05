@@ -69,7 +69,7 @@ server:
     cert_file: "certs/server.crt"
     key_file: "certs/server.key"
 storage:
-  data_dir: ".."
+  data_dir: "../data"
 ```
 
 相对证书路径以配置文件所在目录为基准，示例对应 `config/certs/server.crt` 与 `config/certs/server.key`。证书、私钥不嵌入程序，`config/certs/` 不纳入 Git。将 `server.port` 设置为所需端口，例如 8443。HTTP 或 HTTPS 使用该 TCP 端口，可选的 [HTTP/3](#http3) 使用同号 UDP 端口。
@@ -82,7 +82,7 @@ storage:
 
 ## 数据目录
 
-`storage.data_dir` 指定数据根目录，包含 `uploads/`、`temp_uploads/` 和 `clipboard/`。相对路径以配置文件所在目录为基准；未加载配置文件时，环境变量中的相对路径以工作目录为基准。默认配置填写 `".."`，因此开发数据保存在项目根目录，发布包的数据保存在 `release/` 中。
+`storage.data_dir` 指定数据根目录，包含 `uploads/`、`temp_uploads/`、`clipboard/` 和 `.gothrough.lock`。相对路径以配置文件所在目录为基准。未加载配置文件时，环境变量中的相对路径以工作目录为基准。默认配置使用 `"../data"`，开发时写入项目的 `data/`，本地构建的程序写入 `release/data/`，解压发布包后则写入可执行文件旁的 `data/`。
 
 如果配置文件和环境变量均未指定数据目录，使用可执行文件所在目录。使用 `go run` 时，请通过配置或环境变量指定数据目录，避免写入临时可执行文件目录。空字符串和纯空白的数据目录会被拒绝。
 

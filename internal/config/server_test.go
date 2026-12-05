@@ -105,9 +105,9 @@ func TestDataDirectorySettings(t *testing.T) {
 	if err != nil || cfg.Storage.DataDir != exeDir {
 		t.Fatalf("default root: %v %v", cfg, err)
 	}
-	path := putConfig(t, cwd, "storage:\n  data_dir: ..\n")
+	path := putConfig(t, cwd, "storage:\n  data_dir: ../data\n")
 	cfg, err = loadSettings(path, exeDir, cwd, envMap(nil))
-	if err != nil || cfg.Storage.DataDir != cwd {
+	if err != nil || cfg.Storage.DataDir != filepath.Join(cwd, "data") {
 		t.Fatalf("relative YAML root: %v %v", cfg, err)
 	}
 	cfg, err = loadSettings(path, exeDir, cwd, envMap(map[string]string{"GOTHROUGH_DATA_DIR": "../../data"}))

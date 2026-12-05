@@ -32,6 +32,7 @@ go.work.sum
 .vscode/
 
 # Upload data
+/data/
 /release/
 /internal/webassets/dist/
 /uploads/
