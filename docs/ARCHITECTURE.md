@@ -30,7 +30,7 @@ Startup follows `config.Load → app.PrepareStorage → services → handlers �
 
 Startup verifies the configured data path and its fixed upload directories against opened handles. The hard-link probe and temporary cleanup use those handles. On Linux, cleanup also checks the mount ID of each directory it enters. The application passes the same directory handles to the file and clipboard services so path replacement cannot detach their storage from the directory lock.
 
-HTTPS and HTTP/3 share a loaded certificate and one router instance, including session state and request limits. The TCP server advertises the active UDP endpoint. Both servers begin graceful shutdown together and share the same 30-second deadline before service and storage cleanup. [HTTP/3 configuration](CONFIGURATION.md#http3)
+HTTPS and HTTP/3 share a loaded certificate and one router instance, including session state and request limits. UDP inherits the actual TCP address by default. When a UDP host is set explicitly, the TCP server checks listener coverage before advertising HTTP/3. Both servers begin graceful shutdown together and share the same 30-second deadline before service and storage cleanup. [HTTP/3 configuration](CONFIGURATION.md#http3)
 
 After HTTP startup, embedded builds can ask the operating system to open the web interface. The launcher runs independently of HTTP requests. A launcher startup failure generates a `server.browser_open_failed` warning, and the HTTP service remains available. [Browser launch settings](CONFIGURATION.md#opening-the-browser-on-startup)
 

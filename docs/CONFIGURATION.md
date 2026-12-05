@@ -105,6 +105,7 @@ Keep `clipboard/` as a real directory under the same data root. If it cannot be 
 | `GOTHROUGH_TLS_CERT_FILE` | Path to the PEM certificate chain file |
 | `GOTHROUGH_TLS_KEY_FILE` | Path to the PEM private key file |
 | `GOTHROUGH_HTTP3_ENABLED` | Enable HTTP/3. Defaults to `false` and requires TLS when enabled |
+| `GOTHROUGH_HTTP3_HOST` | UDP listen IP or hostname. Overrides `server.http3.host`. An empty value inherits the actual TCP listen address |
 | `GOTHROUGH_HTTP3_ADVERTISED_PORT` | Public UDP port advertised to browsers. Defaults to `0`, which uses the listening port. A custom port must be 1–65535 |
 
 Relative certificate paths follow the same rules whether supplied through YAML or environment variables. When no configuration file is loaded, they are resolved from the working directory. These variables refer to the process environment; the backend does not automatically load `.env` files.
@@ -132,7 +133,11 @@ Before preparing storage, the server validates the port, listening address, and 
 
 Enable `server.tls.enabled` and configure the certificate and private key, then set `server.http3.enabled: true` or `GOTHROUGH_HTTP3_ENABLED=true`. TCP HTTPS and UDP HTTP/3 share the certificate and `server.port`. Use an HTTPS address covered by the certificate and allow both TCP and UDP through the firewall and any router or cloud mappings. If the desktop launcher opens `localhost` and the certificate covers a domain name, set `server.open_browser: false` and open the matching address.
 
-GoThrough advertises HTTP/3 over TCP HTTPS with `Alt-Svc`. If UDP is unavailable, browsers can continue using HTTPS over TCP. When the public UDP port differs from the listening port, set `server.http3.advertised_port` to the public UDP port. This changes the advertised port only. Confirm that a transfer uses HTTP/3 by looking for `h3` in the browser's Network panel protocol column. [Docker port mappings](DOCKER.md#http3)
+`server.http3.host` defaults to an empty string and inherits the actual TCP listen address, including the IP selected for a TCP hostname. To bind UDP separately, set `server.http3.host` or `GOTHROUGH_HTTP3_HOST` to an IP address or hostname without a scheme, port, or IPv6 brackets. Explicit `0.0.0.0` listens on all IPv4 interfaces and `::` listens on all IPv6 interfaces. Both listeners still use `server.port`.
+
+GoThrough advertises HTTP/3 over TCP HTTPS with `Alt-Svc`, using the hostname or IP of the original request. With an explicit UDP host, the UDP listener must cover the TCP connection's local IP for GoThrough to advertise HTTP/3. For requests to IP literals, the UDP listener must also cover the requested IP. With an empty UDP host, GoThrough retains its previous advertisement behavior. If UDP is unavailable, browsers can continue using HTTPS over TCP.
+
+When the public UDP port differs from the listening port, set `server.http3.advertised_port` to the public UDP port. This changes the advertised port only. Confirm that a transfer uses HTTP/3 by looking for `h3` in the browser's Network panel protocol column. [Docker port mappings](DOCKER.md#http3)
 
 ## Image Clipboard
 

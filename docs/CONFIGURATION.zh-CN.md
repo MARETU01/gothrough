@@ -105,6 +105,7 @@ storage:
 | `GOTHROUGH_TLS_CERT_FILE` | PEM 证书链文件路径 |
 | `GOTHROUGH_TLS_KEY_FILE` | PEM 私钥文件路径 |
 | `GOTHROUGH_HTTP3_ENABLED` | HTTP/3 开关，默认 `false`，启用时要求开启 TLS |
+| `GOTHROUGH_HTTP3_HOST` | UDP 监听 IP 或主机名，覆盖 `server.http3.host`，空值继承 TCP 实际监听地址 |
 | `GOTHROUGH_HTTP3_ADVERTISED_PORT` | 向浏览器公布的公网 UDP 端口，默认 `0` 表示使用监听端口，自定义值范围为 1～65535 |
 
 文件和环境变量提供的相对证书路径使用同一规则；未加载配置文件时相对于工作目录解析。环境变量指进程环境，后端不会自动读取 `.env`。
@@ -132,7 +133,11 @@ GOTHROUGH_TLS_KEY_FILE="C:/certs/server.key" ./release/gothrough.exe
 
 开启 `server.tls.enabled` 并配置证书和私钥，然后设置 `server.http3.enabled: true` 或 `GOTHROUGH_HTTP3_ENABLED=true`。TCP 上的 HTTPS 与 UDP 上的 HTTP/3 共用证书和 `server.port`。通过证书覆盖的 HTTPS 地址访问，并在防火墙、路由器或云安全组放通实际对外的 TCP 和 UDP 端口。如果桌面启动时打开 `localhost`，而证书覆盖的是域名，可将 `server.open_browser` 设为 `false`，自行打开对应域名。
 
-GoThrough 通过 TCP 上的 HTTPS 响应发送 `Alt-Svc`。UDP 不通时，浏览器仍可通过 TCP 使用 HTTPS。如果公网 UDP 端口与监听端口不同，将 `server.http3.advertised_port` 设为公网 UDP 端口。此设置只影响对外公告的端口。传输时可在浏览器开发者工具的 Network 面板确认请求的协议列显示 `h3`。 [Docker 端口映射](DOCKER.zh-CN.md#http3)
+`server.http3.host` 默认为空字符串，继承 TCP 实际监听地址，包括 TCP 主机名解析后选中的 IP。需要单独绑定 UDP 时，将 `server.http3.host` 或 `GOTHROUGH_HTTP3_HOST` 设为 IP 或主机名，省略协议、端口和 IPv6 方括号。显式指定 `0.0.0.0` 监听所有 IPv4 接口，指定 `::` 监听所有 IPv6 接口。两个监听器仍共用 `server.port`。
+
+GoThrough 通过 TCP 上的 HTTPS 响应发送 `Alt-Svc`，沿用原始请求的主机名或 IP。显式配置 UDP 监听地址时，只有 UDP 监听范围覆盖 TCP 连接的本地 IP，才会公告 HTTP/3。如果通过 IP 访问，UDP 监听范围还须覆盖请求中的 IP。UDP 不通时，浏览器仍可通过 TCP 使用 HTTPS。
+
+如果公网 UDP 端口与监听端口不同，将 `server.http3.advertised_port` 设为公网 UDP 端口。此设置只影响对外公告的端口。传输时可在浏览器开发者工具的 Network 面板确认请求的协议列显示 `h3`。 [Docker 端口映射](DOCKER.zh-CN.md#http3)
 
 ## 图片剪贴板
 
