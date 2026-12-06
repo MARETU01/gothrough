@@ -9,8 +9,16 @@
 ## 环境要求
 
 - Go：版本要求见 [go.mod](../go.mod)。
-- Node.js 26.13.0 或更高的 26.x 版本及 npm；仓库根目录的 `.nvmrc` 指定默认版本，可执行 `nvm use 26` 选择已安装的 26.x。
+- Node.js 26.14.0 和 npm 12.2.3，版本分别记录在 [`.nvmrc`](../.nvmrc) 和 [`frontend/package.json`](../frontend/package.json)。
 - GNU Make 和 POSIX shell；Windows 使用 Git Bash。
+
+使用 nvm 配置前端工具时，按以下顺序执行。若已安装该版本的 Node.js，可直接从 `nvm use` 开始。
+
+```sh
+nvm install 26.14.0
+nvm use 26.14.0
+npm install --global npm@12.2.3
+```
 
 这些工具用于开发和构建，部署机器无需安装。前后端分开启动及 Vite 代理配置见[前端开发](../frontend/README.zh-CN.md#本地开发与检查)。
 
@@ -83,7 +91,7 @@ make test-race
 | Verify Docker image | Ubuntu，仅 PR、标签和手动运行 | amd64 容器页面、分块上传、下载一致性及重启持久化 |
 | Publish versioned Docker image | Ubuntu，仅版本标签且检查通过 | 发布 amd64/arm64 镜像 |
 
-Go 版本从 `go.mod` 读取，Node.js 使用 26.x，依赖按 lockfile 安装。Windows 无 C 工具链时，可在本地完成其他检查并查看 CI 的 Linux race 结果。镜像凭据、标签规则和发布步骤集中在 [Docker 部署](DOCKER.zh-CN.md#github-自动构建与发布)。
+CI 和发布流程分别从 `go.mod`、`.nvmrc` 和 `frontend/package.json` 读取 Go、Node.js 和 npm 的版本。npm 根据 lockfile 安装前端依赖。Windows 无 C 工具链时，可在本地完成其他检查并查看 CI 的 Linux race 结果。镜像凭据、标签规则和发布步骤集中在 [Docker 部署](DOCKER.zh-CN.md#github-自动构建与发布)。
 
 ### 按需检查
 
