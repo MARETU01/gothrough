@@ -112,6 +112,8 @@ ports:
 
 ## 构建镜像
 
+前端构建使用 Node.js 26.14.0 和 npm 12.2.3。Node.js 版本在 [Dockerfile](../Dockerfile) 中设置，构建时安装 [`frontend/package.json`](../frontend/package.json) 声明的 npm 版本。
+
 使用 BuildKit 构建，无需在宿主机安装 Go、Node.js 或先执行 `make`：
 
 ```sh

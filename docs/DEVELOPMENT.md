@@ -9,8 +9,16 @@ Run commands from the project root. On Windows, use Git Bash and replace `make` 
 ## Requirements
 
 - Go: see [go.mod](../go.mod) for the required version.
-- Node.js 26.13.0 or a newer 26.x version and npm. The root `.nvmrc` specifies the default version; run `nvm use 26` to select an installed 26.x version.
+- Node.js 26.14.0 and npm 12.2.3, specified in [`.nvmrc`](../.nvmrc) and [`frontend/package.json`](../frontend/package.json).
 - GNU Make and a POSIX shell; use Git Bash on Windows.
+
+To set up the frontend tools with nvm, run the following commands. Install Node.js first if this version is missing.
+
+```sh
+nvm install 26.14.0
+nvm use 26.14.0
+npm install --global npm@12.2.3
+```
 
 These tools are needed for development and builds, but not on the deployment machine. See [frontend development](../frontend/README.md#development-and-checks) for running the backend and frontend separately and configuring Vite's proxy.
 
@@ -83,7 +91,7 @@ The workflow in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs o
 | Verify Docker image | Ubuntu, PRs, tags, and manual runs only | amd64 container pages, chunked uploads, download integrity, and restart persistence |
 | Publish versioned Docker image | Ubuntu, version tags after checks pass | Publish amd64/arm64 images |
 
-Go uses the version in `go.mod`; Node.js uses 26.x, and dependencies follow the lockfile. On Windows without a C toolchain, run the other checks locally and inspect Linux race results in CI. Image credentials, tag rules, and release steps are documented in [Docker deployment](DOCKER.md#automated-builds-and-publishing-on-github).
+CI and release workflows read the Go version from `go.mod`, the Node.js version from `.nvmrc`, and the npm version from `frontend/package.json`. npm installs frontend dependencies from the lockfile. On Windows without a C toolchain, run the other checks locally and inspect Linux race results in CI. Image credentials, tag rules, and release steps are documented in [Docker deployment](DOCKER.md#automated-builds-and-publishing-on-github).
 
 ### Targeted checks
 

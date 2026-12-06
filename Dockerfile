@@ -1,12 +1,14 @@
 # syntax=docker/dockerfile:1
 
-ARG NODE_VERSION=26
+ARG NODE_VERSION=26.14.0
 ARG GO_VERSION=1.27
 
 FROM --platform=$BUILDPLATFORM node:${NODE_VERSION}-bookworm-slim AS frontend
 WORKDIR /src/frontend
 COPY frontend/package.json frontend/package-lock.json ./
-RUN --mount=type=cache,target=/root/.npm npm ci
+RUN --mount=type=cache,target=/root/.npm \
+    npm install --global "$(node -p 'require("./package.json").packageManager')" \
+    && npm ci
 COPY frontend/ ./
 RUN npm run build
 
