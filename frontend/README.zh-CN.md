@@ -17,6 +17,8 @@ npm run dev
 
 直接依赖使用固定版本。更新依赖时，同步更新 `package.json` 和 `package-lock.json`。
 
+API 服务使用 Ky，并关闭客户端的自动重试。分块上传通过 Ky 调用 XMLHttpRequest，使普通 HTTP 连接也能报告进度和取消上传。上传服务和引擎负责重试，并用原会话确认完成结果。
+
 Vite 默认将 `/api` 代理到 `http://127.0.0.1:9815`；修改目标地址见[开发代理配置](../docs/CONFIGURATION.zh-CN.md#前端开发代理)。默认发布方式由 Go 嵌入前端，无需额外配置代理；前后端分开部署时，需配置 `/api` 反向代理和页面路由回退。
 
 ```sh

@@ -9,6 +9,7 @@ import {
   type UploadChunkOptions,
 } from "@/services/upload";
 import { getFileKey } from "@/utils/upload";
+import { httpError, networkError } from "@/test/http";
 
 vi.mock("@/services/upload", () => ({
   initUpload: vi.fn(),
@@ -65,7 +66,7 @@ afterEach(() => {
 
 describe("upload queue lifecycle", () => {
   it("retains an uncertain completion and confirms it on manual retry without uploading again", async () => {
-    vi.mocked(completeUpload).mockRejectedValueOnce({ isAxiosError: true, code: 'ERR_NETWORK' });
+    vi.mocked(completeUpload).mockRejectedValueOnce(networkError());
     const hook = renderHook(useUploadQueue);
     selectFiles(hook, 1);
     await act(async () => { await hook.result.current.startAllUploads(); });
@@ -82,7 +83,7 @@ describe("upload queue lifecycle", () => {
 
   it("keeps the original session when completion is cancelled and later resumed", async () => {
     vi.mocked(completeUpload).mockImplementationOnce((_id, signal) => new Promise((_resolve, reject) => {
-      signal!.addEventListener('abort', () => reject({ isAxiosError: true, code: 'ERR_CANCELED' }), { once: true });
+      signal!.addEventListener('abort', () => reject(signal!.reason), { once: true });
     }));
     const hook = renderHook(useUploadQueue);
     selectFiles(hook, 1);
@@ -99,8 +100,7 @@ describe("upload queue lifecycle", () => {
 
   it("honors Retry-After and waits for resume without polling timers", async () => {
     vi.useFakeTimers();
-    vi.mocked(uploadChunk).mockRejectedValueOnce({ isAxiosError: true,
-      response: { status: 429, headers: { 'retry-after': '1' }, data: { code: 'SERVER_BUSY' } } });
+    vi.mocked(uploadChunk).mockRejectedValueOnce(httpError(429, { code: 'SERVER_BUSY' }, { 'Retry-After': '1' }));
     const hook = renderHook(useUploadQueue);
     expect(vi.getTimerCount()).toBe(0);
     selectFiles(hook, 1);
@@ -122,7 +122,7 @@ describe("upload queue lifecycle", () => {
 
   it("cancels a queued retry without sending another chunk", async () => {
     vi.useFakeTimers();
-    vi.mocked(uploadChunk).mockRejectedValueOnce({ isAxiosError: true, code: 'ERR_NETWORK' });
+    vi.mocked(uploadChunk).mockRejectedValueOnce(networkError());
     const hook = renderHook(useUploadQueue);
     selectFiles(hook, 1);
     let run!: Promise<void>;

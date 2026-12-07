@@ -4,6 +4,7 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import ClipboardPage from './ClipboardPage';
 import { CLIPBOARD_MAX_BYTES, createClipboard, createClipboardImage, fetchClipboardImage, getClipboardImageSettings, deleteClipboard, clearClipboard, listClipboard, type ClipboardEntry } from '@/services/clipboard';
 import { CLIPBOARD_REFRESH_INTERVAL_MS } from '@/config/clipboard';
+import { httpError } from '@/test/http';
 import { LanguageSwitcher } from '@/components/LanguageSwitcher';
 
 vi.mock('@/services/clipboard', async importOriginal => ({
@@ -327,7 +328,7 @@ it('shows the available actions immediately in an insecure context', async () =>
 });
 
 it('shows a single unavailable message and disables clipboard mutations', async () => {
-  const unavailable = { isAxiosError: true, response: { status: 503, data: { code: 'CLIPBOARD_UNAVAILABLE' } } };
+  const unavailable = httpError(503, { code: 'CLIPBOARD_UNAVAILABLE' });
   vi.mocked(listClipboard).mockRejectedValue(unavailable);
   vi.mocked(getClipboardImageSettings).mockRejectedValue(unavailable);
   render(createElement(ClipboardPage));

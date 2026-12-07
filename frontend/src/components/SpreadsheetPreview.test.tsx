@@ -6,7 +6,7 @@ import { EditorDraftContext, type EditorDraft } from '@/contexts/EditorDraftCont
 import { EditorDraftProvider } from '@/contexts/EditorDraftProvider';
 import { getSpreadsheetPreview, getSpreadsheetSaveStatus, saveSpreadsheetOperation, type SpreadsheetChange, type SpreadsheetSaveResult, type SpreadsheetPreview as Workbook } from '@/services/files';
 import SpreadsheetPreview from './SpreadsheetPreview';
-import { AxiosError } from 'axios';
+import { httpError, networkError } from '@/test/http';
 import { useState } from 'react';
 import { ConfirmPanel } from './ConfirmActions';
 import { useWorkspaceNavigation } from '@/pages/Files/useFileWorkspace';
@@ -123,8 +123,7 @@ it('compares only changed cells and preserves a conflicted workbook draft', asyn
   fireEvent.click(await screen.findByRole('button', { name: '编辑' }));
   fireEvent.click(screen.getByRole('button', { name: '选择单元格 B1' }));
   fireEvent.change(screen.getByLabelText('单元格内容'), { target: { value: '23' } });
-  const conflict = new AxiosError('conflict');
-  conflict.response = { data: { code: 'TEXT_CONFLICT' }, status: 409, statusText: '', headers: {}, config: {} as never };
+  const conflict = httpError(409, { code: 'TEXT_CONFLICT' });
   vi.mocked(saveSpreadsheetOperation).mockRejectedValue(conflict);
   fireEvent.click(screen.getByRole('button', { name: '保存' }));
   await screen.findByRole('alert');
@@ -168,8 +167,7 @@ it('previews sheets safely, pages rows and saves typed changes across worksheets
 });
 
 it('keeps invalid values and conflicts without losing drafts, and confirms discards', async () => {
-  const conflict = new AxiosError('conflict');
-  conflict.response = { data: { code: 'TEXT_CONFLICT' }, status: 409, statusText: '', headers: {}, config: {} as never };
+  const conflict = httpError(409, { code: 'TEXT_CONFLICT' });
   vi.mocked(saveSpreadsheetOperation).mockRejectedValue(conflict);
   const { onClose } = openPreview();
   fireEvent.click(await screen.findByRole('button', { name: '编辑' }));
@@ -232,7 +230,7 @@ it('locates empty distant cells and reviews, jumps to, and undoes changes across
 });
 
 it('confirms a lost save response without submitting the edits again', async () => {
-  vi.mocked(saveSpreadsheetOperation).mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'));
+  vi.mocked(saveSpreadsheetOperation).mockRejectedValue(networkError());
   const latest = fixture(); latest.version = 'v2';
   vi.mocked(getSpreadsheetSaveStatus).mockResolvedValue({ status: 'saved', version: 'v2' });
   openPreview();
@@ -246,7 +244,7 @@ it('confirms a lost save response without submitting the edits again', async () 
 });
 
 it('keeps uncertain edits locked and retries exactly the original operation after an unknown status', async () => {
-  vi.mocked(saveSpreadsheetOperation).mockRejectedValueOnce(new AxiosError('Network Error', 'ERR_NETWORK'));
+  vi.mocked(saveSpreadsheetOperation).mockRejectedValueOnce(networkError());
   openPreview();
   fireEvent.click(await screen.findByRole('button', { name: '编辑' }));
   fireEvent.change(screen.getByLabelText('单元格内容'), { target: { value: 'keep this edit' } });
@@ -280,7 +278,7 @@ it('retains a confirmed receipt when preview loading fails and only reloads on r
 });
 
 it('restores an uncertain save operation after locking and confirms it without another write', async () => {
-  vi.mocked(saveSpreadsheetOperation).mockRejectedValue(new AxiosError('Network Error', 'ERR_NETWORK'));
+  vi.mocked(saveSpreadsheetOperation).mockRejectedValue(networkError());
   const router = createMemoryRouter([{ path: '*', element: <SpreadsheetPreview name="book.xlsx" onClose={vi.fn()} /> }]);
   function Harness() {
     const [unlocked, setUnlocked] = useState(true);

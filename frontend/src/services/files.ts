@@ -42,14 +42,14 @@ export const listFiles = async (signal?: AbortSignal, etag?: string, query?: Fil
   return result.notModified ? result : { ...result.data, etag: result.etag };
 };
 
-export const getDiskInfo = (signal?: AbortSignal) => api.get<DiskInfo, DiskInfo>('/disk-info', { signal });
+export const getDiskInfo = (signal?: AbortSignal) => api.get('/disk-info', { signal }).json<DiskInfo>();
 
 export const downloadFileUrl = (name: string) => '/api/files/' + encodeURIComponent(name);
 
 export interface FileSelection { path: string; folder: boolean; delete_version?: string }
 export interface DeleteSelectionResult { path: string; deleted: boolean; code?: string; error?: string }
 export const deleteSelection = (entries: FileSelection[], signal?: AbortSignal) =>
-  api.post<{ results: DeleteSelectionResult[] }, { results: DeleteSelectionResult[] }>('/batch-delete', { entries }, { signal, timeout: 0 });
+  api.post('/batch-delete', { json: { entries }, signal, totalTimeout: false }).json<{ results: DeleteSelectionResult[] }>();
 export const downloadSelectionUrl = (paths: string[]) => {
   const query = new URLSearchParams();
   paths.forEach(path => query.append('path', path));
@@ -92,24 +92,27 @@ export interface TextSaveAttempt { id: string; version: string; text: string; co
 export type TextSaveResult = Pick<SpreadsheetSaveResult, 'status' | 'version'>;
 export const createTextSaveAttempt = (version: string, text: string): TextSaveAttempt => ({ id: createSaveID(), version, text });
 export const saveTextOperation = (name: string, attempt: TextSaveAttempt) =>
-  api.put<TextSaveResult, TextSaveResult>('/files/' + encodeURIComponent(name), { operation_id: attempt.id, version: attempt.version, text: attempt.text }, { timeout: 0 });
+  api.put('/files/' + encodeURIComponent(name), {
+    json: { operation_id: attempt.id, version: attempt.version, text: attempt.text },
+    totalTimeout: false,
+  }).json<TextSaveResult>();
 export const getTextSaveStatus = (name: string, id: string, signal?: AbortSignal) =>
-  api.get<TextSaveResult, TextSaveResult>('/text-saves/' + encodeURIComponent(id), { params: { filename: name }, signal });
+  api.get('/text-saves/' + encodeURIComponent(id), { searchParams: { filename: name }, signal }).json<TextSaveResult>();
 export const saveSpreadsheetOperation = (name: string, attempt: SpreadsheetSaveAttempt) =>
-  api.put<SpreadsheetSaveResult, SpreadsheetSaveResult>('/spreadsheets/' + encodeURIComponent(name), attempt.body, {
-    timeout: 0,
-    headers: { 'Content-Type': 'application/json' },
+  api.put('/spreadsheets/' + encodeURIComponent(name), {
     // Send the exact JSON that was measured and retained for retries.
-    transformRequest: [body => body],
-  });
+    body: attempt.body,
+    totalTimeout: false,
+    headers: { 'Content-Type': 'application/json' },
+  }).json<SpreadsheetSaveResult>();
 export const getSpreadsheetSaveStatus = (name: string, id: string, signal?: AbortSignal) =>
-  api.get<SpreadsheetSaveResult, SpreadsheetSaveResult>('/spreadsheet-saves/' + encodeURIComponent(id), { params: { filename: name }, signal });
+  api.get('/spreadsheet-saves/' + encodeURIComponent(id), { searchParams: { filename: name }, signal }).json<SpreadsheetSaveResult>();
 export const getSpreadsheetPreview = (name: string, signal?: AbortSignal) =>
-  api.get<SpreadsheetPreview, SpreadsheetPreview>('/files/' + encodeURIComponent(name) + '?preview=info', { signal });
+  api.get('/files/' + encodeURIComponent(name) + '?preview=info', { signal }).json<SpreadsheetPreview>();
 export const saveSpreadsheet = (name: string, version: string, changes: SpreadsheetChange[]) =>
-  api.put<SpreadsheetPreview, SpreadsheetPreview>('/spreadsheets/' + encodeURIComponent(name), { version, changes }, { timeout: 0 });
+  api.put('/spreadsheets/' + encodeURIComponent(name), { json: { version, changes }, totalTimeout: false }).json<SpreadsheetPreview>();
 export const previewFileUrl = (name: string) => downloadFileUrl(name) + '?preview=1';
 export const getFilePreview = (name: string, signal?: AbortSignal) =>
-  api.get<FilePreviewInfo, FilePreviewInfo>('/files/' + encodeURIComponent(name) + '?preview=info', { signal });
+  api.get('/files/' + encodeURIComponent(name) + '?preview=info', { signal }).json<FilePreviewInfo>();
 export const saveFileText = (name: string, text: string, version: string) =>
-  api.put<{ version: string }, { version: string }>('/files/' + encodeURIComponent(name), { text, version });
+  api.put('/files/' + encodeURIComponent(name), { json: { text, version } }).json<{ version: string }>();

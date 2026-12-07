@@ -1,15 +1,16 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { responseApi } from '@/services/http';
+import { getAccessStatus, loginAccess } from '@/services/auth';
+import { httpError } from '@/test/http';
 import { AccessGate } from './AccessGate';
 
-vi.mock('@/services/http', () => ({ responseApi: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('@/services/auth', () => ({ getAccessStatus: vi.fn(), loginAccess: vi.fn(), logoutAccess: vi.fn() }));
 beforeEach(() => vi.clearAllMocks());
 afterEach(cleanup);
 
 it('keeps protected content unmounted until the password is accepted', async () => {
-  vi.mocked(responseApi.get).mockResolvedValue({ data: { enabled: true, authenticated: false } });
-  vi.mocked(responseApi.post).mockRejectedValueOnce({ response: { status: 401 } }).mockResolvedValueOnce({ data: { enabled: true, authenticated: true } });
+  vi.mocked(getAccessStatus).mockResolvedValue({ enabled: true, authenticated: false });
+  vi.mocked(loginAccess).mockRejectedValueOnce(httpError(401)).mockResolvedValueOnce({ enabled: true, authenticated: true });
   render(<AccessGate><div>protected content</div></AccessGate>);
   const input = await screen.findByLabelText('访问口令');
   expect(screen.queryByText('protected content')).toBeNull();
@@ -20,14 +21,14 @@ it('keeps protected content unmounted until the password is accepted', async () 
   fireEvent.change(input, { target: { value: 'correct-password' } });
   fireEvent.click(screen.getByRole('button', { name: '解锁空间' }));
   await screen.findByText('protected content');
-  expect(responseApi.post).toHaveBeenLastCalledWith('/auth/login', { password: 'correct-password' });
+  expect(loginAccess).toHaveBeenLastCalledWith('correct-password');
   act(() => window.dispatchEvent(new Event('gothrough:auth-required')));
   expect(screen.queryByText('protected content')).toBeNull();
   await screen.findByText('解锁状态已失效，请重新输入口令。');
 });
 
 it('allows access when protection is disabled and fails closed on connection errors', async () => {
-  vi.mocked(responseApi.get).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ data: { enabled: false, authenticated: true } });
+  vi.mocked(getAccessStatus).mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ enabled: false, authenticated: true });
   render(<AccessGate><div>protected content</div></AccessGate>);
   await screen.findByRole('alert');
   expect(screen.queryByText('protected content')).toBeNull();

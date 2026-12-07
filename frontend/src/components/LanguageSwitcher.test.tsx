@@ -5,6 +5,7 @@ import { UploadQueueProvider } from '@/contexts/UploadQueueProvider';
 import { Navigation } from '@/layouts/Navigation';
 import UploadPage from '@/pages/Upload/UploadPage';
 import { cancelUpload, completeUpload, initUpload, uploadChunk } from '@/services/upload';
+import { httpError } from '@/test/http';
 import { LANGUAGE_STORAGE_KEY } from '@/i18n';
 import * as language from '@/i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
@@ -47,7 +48,7 @@ it('switches language during a transfer without restarting or aborting the uploa
 });
 
 it('retranslates stored upload errors, keeping filenames intact', async () => {
-  vi.mocked(initUpload).mockRejectedValue({ isAxiosError: true, response: { data: { code: 'SERVER_BUSY', error: '服务器上传繁忙，请稍后重试' } } });
+  vi.mocked(initUpload).mockRejectedValue(httpError(503, { code: 'SERVER_BUSY', error: '服务器上传繁忙，请稍后重试' }));
   render(<MemoryRouter><UploadQueueProvider><Navigation /><UploadPage /></UploadQueueProvider></MemoryRouter>);
   fireEvent.change(screen.getByLabelText('上传文件'), { target: { files: [new File(['hello'], '中文.txt')] } });
   fireEvent.click(screen.getByRole('button', { name: '开始上传' }));

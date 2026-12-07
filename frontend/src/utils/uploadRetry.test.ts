@@ -1,25 +1,24 @@
-import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios';
+import { httpError, networkError, timeoutError } from '@/test/http';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { uploadRetryDelay, waitForRetry } from './uploadRetry';
 
-const failure = (status: number, retryAfter?: string, code?: string) => new AxiosError(
-  'failed', undefined, undefined, undefined,
-  { status, headers: new AxiosHeaders(retryAfter === undefined ? {} : { 'Retry-After': retryAfter }), data: { code } } as AxiosResponse,
-);
+const failure = (status: number, retryAfter?: string, code?: string) =>
+  httpError(status, { code }, retryAfter === undefined ? undefined : { 'Retry-After': retryAfter });
 
 afterEach(() => vi.useRealTimers());
 
 describe('chunk retry policy', () => {
   it('backs off transient failures and stops after two retries', () => {
-    const network = new AxiosError('offline', 'ERR_NETWORK');
+    const network = networkError();
     expect(uploadRetryDelay(network, 0)).toBe(500);
+    expect(uploadRetryDelay(timeoutError(), 0)).toBe(500);
     expect(uploadRetryDelay(network, 1)).toBe(1000);
     expect(uploadRetryDelay(network, 2)).toBeNull();
     for (const status of [408, 429, 500, 502, 503, 504]) expect(uploadRetryDelay(failure(status), 0)).toBe(500);
   });
 
   it('does not retry cancellation, invalid requests, or permanent storage errors', () => {
-    for (const error of [new Error('unexpected'), new AxiosError('cancelled', 'ERR_CANCELED'),
+    for (const error of [new Error('unexpected'), new DOMException('cancelled', 'AbortError'),
       failure(400), failure(403), failure(404), failure(413), failure(507),
       failure(503, undefined, 'STORAGE_READ_ONLY'), failure(500, undefined, 'HARDLINK_UNSUPPORTED')]) {
       expect(uploadRetryDelay(error, 0)).toBeNull();

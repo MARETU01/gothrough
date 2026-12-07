@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, expect, it, vi } from 'vitest';
 import { FilePreview } from './FilePreview';
 import { getFilePreview, getTextSaveStatus, saveTextOperation } from '@/services/files';
-import { AxiosError } from 'axios';
+import { httpError } from '@/test/http';
 import { createMemoryRouter } from 'react-router';
 import { RouterProvider } from 'react-router/dom';
 import type { ReactNode } from 'react';
@@ -30,8 +30,7 @@ it('saves edits with the preview version and updates the preview', async () => {
 it('keeps drafts after conflicts and asks before discarding on escape or reload', async () => {
   vi.mocked(getFilePreview).mockResolvedValueOnce({ kind: 'text', mime_type: 'text/plain', text: 'old', version: 'v1' })
     .mockResolvedValue({ kind: 'text', mime_type: 'text/plain', text: 'other device', version: 'v2' });
-  const reason = new AxiosError('conflict');
-  reason.response = { data: { code: 'TEXT_CONFLICT' }, status: 409, statusText: '', headers: {}, config: {} as never };
+  const reason = httpError(409, { code: 'TEXT_CONFLICT' });
   vi.mocked(saveTextOperation).mockRejectedValue(reason);
   const onClose = vi.fn();
   renderPreview(<FilePreview name="file.txt" onClose={onClose} />);
@@ -150,8 +149,7 @@ it.each([{ ctrlKey: true }, { metaKey: true }])('saves text using the platform s
 it('compares a conflict against the original and latest text while retaining the draft and version', async () => {
   vi.mocked(getFilePreview).mockResolvedValueOnce({ kind: 'text', mime_type: 'text/plain', text: 'original', version: 'v1' })
     .mockResolvedValue({ kind: 'text', mime_type: 'text/plain', text: 'latest remote', version: 'v2' });
-  const conflict = new AxiosError('conflict');
-  conflict.response = { data: { code: 'TEXT_CONFLICT' }, status: 409, statusText: '', headers: {}, config: {} as never };
+  const conflict = httpError(409, { code: 'TEXT_CONFLICT' });
   vi.mocked(saveTextOperation).mockRejectedValue(conflict);
   renderPreview(<FilePreview name="file.txt" onClose={vi.fn()} />);
   fireEvent.click(await screen.findByRole('button', { name: '编辑' }));

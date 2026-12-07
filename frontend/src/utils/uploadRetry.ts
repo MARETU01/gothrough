@@ -1,22 +1,20 @@
-import { AxiosHeaders, isAxiosError } from 'axios';
+import { isHTTPError, isNetworkError, isTimeoutError } from 'ky';
+import { getErrorBody } from '@/services/httpError';
 
 /** Two retries for transient chunk failures; permanent storage errors fail fast. */
 export function uploadRetryDelay(error: unknown, retry: number, now = Date.now()): number | null {
-  if (retry >= 2 || !isAxiosError(error)) return null;
-  const status = error.response?.status;
-  const code = error.response?.data?.code;
-  if (typeof code === 'string' && (code.startsWith('STORAGE_') || code === 'HARDLINK_UNSUPPORTED')) return null;
-  if (status !== undefined) {
-    if (![408, 429, 500, 502, 503, 504].includes(status)) return null;
-  } else if (!['ERR_NETWORK', 'ECONNABORTED', 'ETIMEDOUT'].includes(error.code ?? '')) {
+  if (retry >= 2) return null;
+  const response = isHTTPError(error) ? error.response : undefined;
+  if (response) {
+    const code = getErrorBody<{ code?: string }>(error)?.code;
+    if (typeof code === 'string' && (code.startsWith('STORAGE_') || code === 'HARDLINK_UNSUPPORTED')) return null;
+    if (![408, 429, 500, 502, 503, 504].includes(response.status)) return null;
+  } else if (!isNetworkError(error) && !isTimeoutError(error)) {
     return null;
   }
   const backoff = 500 * 2 ** retry;
-  const headers = error.response?.headers;
-  const header = headers instanceof AxiosHeaders ? headers.get('retry-after')
-    : Object.entries(headers ?? {}).find(([name]) => name.toLowerCase() === 'retry-after')?.[1];
-  if (header === undefined) return backoff;
-  const value = String(header).trim();
+  const value = response?.headers.get('Retry-After')?.trim();
+  if (!value) return backoff;
   const delay = /^\d+$/.test(value) ? Number(value) * 1000 : Date.parse(value) - now;
   if (!Number.isFinite(delay)) return backoff;
   // Do not silently retry earlier than a server's long waiting period.

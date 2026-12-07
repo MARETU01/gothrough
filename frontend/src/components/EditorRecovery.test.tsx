@@ -6,10 +6,10 @@ import { AccessGate } from './AccessGate';
 import { EditorDraftProvider } from '@/contexts/EditorDraftProvider';
 import FilesPage from '@/pages/Files/FilesPage';
 import { getFilePreview, saveTextOperation, getTextSaveStatus } from '@/services/files';
-import { responseApi } from '@/services/http';
-import { AxiosError } from 'axios';
+import { getAccessStatus, loginAccess } from '@/services/auth';
+import { httpError } from '@/test/http';
 
-vi.mock('@/services/http', () => ({ default: {}, responseApi: { get: vi.fn(), post: vi.fn() } }));
+vi.mock('@/services/auth', () => ({ getAccessStatus: vi.fn(), loginAccess: vi.fn(), logoutAccess: vi.fn() }));
 vi.mock('@/services/files', async original => ({
   ...await original<typeof import('@/services/files')>(),
   listFiles: vi.fn(async () => ({ files: [{ name: 'edit.txt', folder: false, label: 'edit.txt', size: 3, size_display: '3 B', mtime: '2026-11-07T00:00:00Z' }], total_size_display: '3 B', directory: '', total: 1, folder_count: 0, total_files: 1, page: 1, page_size: 20, total_pages: 1 })),
@@ -23,8 +23,8 @@ vi.mock('@/services/files', async original => ({
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(getTextSaveStatus).mockResolvedValue({ status: 'unknown' });
-  vi.mocked(responseApi.get).mockResolvedValue({ data: { enabled: true, authenticated: true } });
-  vi.mocked(responseApi.post).mockResolvedValue({ data: { enabled: true, authenticated: true } });
+  vi.mocked(getAccessStatus).mockResolvedValue({ enabled: true, authenticated: true });
+  vi.mocked(loginAccess).mockResolvedValue({ enabled: true, authenticated: true });
   vi.mocked(getFilePreview).mockResolvedValue({ kind: 'text', mime_type: 'text/plain', text: 'old', version: 'v1' });
 });
 afterEach(cleanup);
@@ -72,8 +72,7 @@ it('restores an expired-session draft with its original version and keeps unload
   const editor = await screen.findByRole('textbox', { name: '文件内容' });
   expect((editor as HTMLTextAreaElement).value).toBe('my draft');
   expect(getFilePreview).toHaveBeenCalledTimes(1);
-  const conflict = new AxiosError('conflict');
-  conflict.response = { status: 409, statusText: '', headers: {}, config: {} as never, data: { code: 'TEXT_CONFLICT' } };
+  const conflict = httpError(409, { code: 'TEXT_CONFLICT' });
   vi.mocked(saveTextOperation).mockRejectedValueOnce(conflict);
   fireEvent.click(screen.getByRole('button', { name: '确认保存结果' }));
   await waitFor(() => expect(saveTextOperation).toHaveBeenLastCalledWith('edit.txt', expect.objectContaining({ text: 'my draft', version: 'v1' })));

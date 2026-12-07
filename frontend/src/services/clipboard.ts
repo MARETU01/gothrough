@@ -20,18 +20,16 @@ export interface ClipboardImageSettings {
 }
 
 export const getClipboardImageSettings = (signal?: AbortSignal) =>
-  api.get<ClipboardImageSettings, ClipboardImageSettings>('/clipboard/image-config', { signal });
+  api.get('/clipboard/image-config', { signal }).json<ClipboardImageSettings>();
 
 export const createClipboardImage = (file: File) => {
   const body = new FormData();
   body.append('image', file);
-  return api.post<ClipboardEntry, ClipboardEntry>('/clipboard/image', body);
+  return api.post('/clipboard/image', { body }).json<ClipboardEntry>();
 };
 
-export const fetchClipboardImage = async (id: string) => {
-  const response = await responseApi.get<Blob>('/clipboard/' + encodeURIComponent(id) + '/image', { responseType: 'blob' });
-  return response.data;
-};
+export const fetchClipboardImage = (id: string) =>
+  responseApi.get('/clipboard/' + encodeURIComponent(id) + '/image').blob();
 
 export interface ClipboardListResponse {
   entries: ClipboardEntry[];
@@ -47,10 +45,10 @@ export const listClipboard = async (signal?: AbortSignal, etag?: string): Promis
 };
 
 export const createClipboard = (text: string) =>
-  api.post<ClipboardEntry, ClipboardEntry>('/clipboard', { text });
+  api.post('/clipboard', { json: { text } }).json<ClipboardEntry>();
 
 export const deleteClipboard = (id: string) =>
-  api.delete<{ status: string }, { status: string }>('/clipboard/' + encodeURIComponent(id));
+  api.delete('/clipboard/' + encodeURIComponent(id)).json<{ status: string }>();
 
 export const clearClipboard = () =>
-  api.delete<{ status: string }, { status: string }>('/clipboard');
+  api.delete('/clipboard').json<{ status: string }>();

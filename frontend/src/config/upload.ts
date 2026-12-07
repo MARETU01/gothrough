@@ -9,5 +9,5 @@ export const MAX_CONCURRENT_UPLOADS = 3;
 /** 同时上传的最大文件数 */
 export const MAX_CONCURRENT_FILES = 2;
 
-/** axios 上传进度事件的重绘节流间隔（ms） */
+/** 上传进度事件的重绘节流间隔（ms） */
 export const PROGRESS_REFRESH_INTERVAL = 100;

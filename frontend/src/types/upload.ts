@@ -28,7 +28,7 @@ export interface UploadSession {
 export interface UploadController {
   cancelled: boolean;
   authInterrupted?: boolean;
-  /** 取消时立即中断进行中的 axios 分块请求 */
+  /** 取消时立即中断进行中的分块请求 */
   abort: AbortController;
 }
 
@@ -43,7 +43,7 @@ export interface UploadItem {
   readonly speed: number;
   readonly savedFilename: string;
   readonly uploadController: UploadController | null;
-  /** 进行中分块的实时已发送字节：chunk_index -> loaded（来自 axios onUploadProgress） */
+  /** 进行中分块的实时已发送字节：chunk_index -> loaded */
   readonly inflightBytes: ReadonlyMap<number, number>;
   /** 已确认分块索引及其实际字节数，避免乱序响应和尾块造成重复计算。 */
   readonly confirmedChunks: ReadonlySet<number>;

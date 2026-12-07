@@ -3,6 +3,7 @@ import { UploadTask } from './task';
 import { cleanupSession, transferFile } from './engine';
 import { cancelUpload, completeUpload, getUploadStatus, initUpload, uploadChunk } from '@/services/upload';
 import { createUploadSnapshot } from '@/utils/upload';
+import { httpError } from '@/test/http';
 import type { UploadController, UploadViewItem } from '@/types/upload';
 
 vi.mock('@/services/upload', () => ({
@@ -81,7 +82,7 @@ it.each([undefined, ''])('does not substitute a filename when the completion rec
 
 it('bounds automatic repair and keeps the session available for a later retry', async () => {
   const session = { session_id: 'original', total_chunks: 2, chunk_size: 3, final_filename: 'file.txt' };
-  const missing = { isAxiosError: true, response: { status: 400, data: { code: 'MISSING_CHUNKS', missing_chunks: [1] } } };
+  const missing = httpError(400, { code: 'MISSING_CHUNKS', missing_chunks: [1] });
   vi.mocked(initUpload).mockResolvedValue(session);
   vi.mocked(uploadChunk).mockResolvedValue({ received: 2 });
   vi.mocked(completeUpload).mockRejectedValueOnce(missing).mockRejectedValueOnce(missing)
