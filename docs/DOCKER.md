@@ -120,7 +120,7 @@ Build with BuildKit. The host needs neither Go nor Node.js, and no prior `make` 
 docker build -t gothrough:local .
 ```
 
-The image includes the executable, frontend assets, and default configuration. Runtime data stays in the mounted volume; override configuration with a read-only mount.
+The image includes the default configuration and an executable built with `embedweb,nomsgpack` to embed frontend assets and omit Gin's unused MessagePack support. Runtime data stays in the mounted volume. Use a read-only mount to override the configuration.
 
 ## Start a Container
 

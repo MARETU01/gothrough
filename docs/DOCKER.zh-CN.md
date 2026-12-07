@@ -120,7 +120,7 @@ ports:
 docker build -t gothrough:local .
 ```
 
-镜像包含程序、前端资源和默认配置。运行数据保存在挂载卷中，配置可通过只读挂载覆盖。
+镜像包含默认配置和使用 `embedweb,nomsgpack` 编译的程序，其中内嵌前端资源并移除了 Gin 中未使用的 MessagePack 支持。运行数据保存在挂载卷中，配置可通过只读挂载覆盖。
 
 ## 启动容器
 
