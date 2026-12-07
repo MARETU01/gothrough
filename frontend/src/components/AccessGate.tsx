@@ -12,7 +12,7 @@ import { StatusMessage } from './StatusMessage';
 import { RefreshButton } from './RefreshButton';
 import './AccessGate.css';
 
-export function AccessGate({ children }: { children: ReactNode }) {
+export function AccessGate({ children, initialAccess }: { children: ReactNode; initialAccess?: Promise<AccessState | null> }) {
   const { t } = useTranslation();
   const { drafts } = useEditorDraft();
   const queue = useContext(UploadQueueContext);
@@ -22,22 +22,22 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  const check = useCallback(async (signal?: AbortSignal) => {
+  const check = useCallback(async (signal?: AbortSignal, pending?: Promise<AccessState | null>) => {
     try {
-      const status = await getAccessStatus(signal);
+      const status = await (pending ?? getAccessStatus(signal));
       if (signal?.aborted) return;
       setAccess(status);
-      setError('');
+      setError(status ? '' : 'auth.unavailable');
     } catch { if (!signal?.aborted) setError('auth.unavailable'); }
   }, []);
 
   useEffect(() => {
     const controller = new AbortController();
-    // Synchronize with the server session; cancel stale requests on unmount.
+    // Ignore results from previous mounts, including Strict Mode's first effect.
     // oxlint-disable-next-line react/set-state-in-effect
-    void check(controller.signal);
+    void check(controller.signal, initialAccess);
     return () => controller.abort();
-  }, [check]);
+  }, [check, initialAccess]);
   useEffect(() => {
     // Late requests can finish after logout. Only a previously unlocked page
     // needs to suspend the queue and display an expired session.

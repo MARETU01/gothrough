@@ -27,7 +27,7 @@ npm run build
 npm run lint
 ```
 
-测试使用 Vitest、jsdom 和 React Testing Library。完整项目检查及 CI 范围见[构建与检查](../docs/DEVELOPMENT.zh-CN.md#检查与持续集成)。
+测试使用 Vitest 的 `vmThreads` 工作池、jsdom 和 React Testing Library。完整项目检查及 CI 范围见[构建与检查](../docs/DEVELOPMENT.zh-CN.md#检查与持续集成)。
 
 ## 代码入口
 
