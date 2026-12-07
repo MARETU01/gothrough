@@ -76,7 +76,7 @@ jobs:
       - name: Build executable and test embedded assets
         run: make build test
       - name: Run race detector with embedded assets
-        run: go test -race -tags embedweb ./...
+        run: go test -race -tags embedweb,nomsgpack ./...
 
   browser:
     name: Browser workflows

@@ -24,7 +24,7 @@ ARG TARGETOS
 ARG TARGETARCH
 RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} \
-    go build -tags embedweb -trimpath -ldflags="-s -w" -o /out/gothrough ./cmd
+    go build -tags embedweb,nomsgpack -trimpath -ldflags="-s -w" -o /out/gothrough ./cmd
 
 FROM alpine:3 AS runtime
 RUN apk add --no-cache ca-certificates \

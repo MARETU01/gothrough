@@ -13,6 +13,7 @@ ifeq ($(TARGET_OS),windows)
 EXE := .exe
 endif
 OUTPUT ?= $(OUT_DIR)/gothrough$(EXE)
+EMBEDDED_TAGS := embedweb,nomsgpack
 DEPS_STAMP := frontend/node_modules/.gothrough-deps-installed
 DEPS_INPUTS := frontend/package.json frontend/package-lock.json $(wildcard frontend/.npmrc .npmrc)
 
@@ -21,7 +22,7 @@ DEPS_INPUTS := frontend/package.json frontend/package-lock.json $(wildcard front
 # A single dependency chain preserves ordering even with make -j.
 build: internal/webassets/dist/index.html
 	mkdir -p "$(dir $(OUTPUT))"
-	$(GO) build -tags embedweb -trimpath -ldflags="-s -w" -o "$(OUTPUT)" ./cmd
+	$(GO) build -tags $(EMBEDDED_TAGS) -trimpath -ldflags="-s -w" -o "$(OUTPUT)" ./cmd
 	mkdir -p "$(dir $(OUTPUT))config"
 	if [ ! -e "$(dir $(OUTPUT))config/config.yaml" ]; then cp config/config.yaml "$(dir $(OUTPUT))config/config.yaml"; fi
 	@echo Built: $(OUTPUT)
@@ -52,12 +53,12 @@ test: internal/webassets/dist/index.html
 	$(NPM) --prefix frontend test
 	$(GO) test ./...
 	$(GO) vet ./...
-	$(GO) test -tags embedweb ./...
-	$(GO) vet -tags embedweb ./...
+	$(GO) test -tags $(EMBEDDED_TAGS) ./...
+	$(GO) vet -tags $(EMBEDDED_TAGS) ./...
 
 # Race detection requires a C compiler; keep it separate from routine checks.
 test-race: internal/webassets/dist/index.html
-	CGO_ENABLED=1 $(GO) test -race -tags embedweb ./...
+	CGO_ENABLED=1 $(GO) test -race -tags $(EMBEDDED_TAGS) ./...
 
 # Keep runtime configuration, data, and installed dependencies.
 # Run separately from build/test so parallel make cannot remove active outputs.

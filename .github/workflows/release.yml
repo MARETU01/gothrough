@@ -135,7 +135,7 @@ jobs:
             executable+=.exe
           fi
           mkdir -p "package/$package/config" artifacts
-          go build -tags embedweb -trimpath -ldflags="-s -w" \
+          go build -tags embedweb,nomsgpack -trimpath -ldflags="-s -w" \
             -o "package/$package/$executable" ./cmd
           cp config/config.yaml "package/$package/config/config.yaml"
           if [[ $GOOS == windows ]]; then

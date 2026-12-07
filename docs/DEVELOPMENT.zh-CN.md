@@ -34,7 +34,7 @@ make build
 ./release/gothrough
 ```
 
-构建按需安装依赖、生成前端资源，再以 `embedweb` 编译 Go。在桌面环境运行时，程序默认打开 `http://localhost:9815`。部署只需可执行文件、配置及证书，并保证数据目录可读写。部署机器无需 Node.js。 [配置与浏览器启动设置](CONFIGURATION.zh-CN.md#启动时打开浏览器)
+构建按需安装依赖、生成前端资源，再以 `embedweb,nomsgpack` 标签编译 Go。`nomsgpack` 移除 Gin 中未使用的 MessagePack 支持，以缩小可执行文件。在桌面环境运行时，程序默认打开 `http://localhost:9815`。部署只需可执行文件、配置及证书，并保证数据目录可读写。部署机器无需 Node.js。 [配置与浏览器启动设置](CONFIGURATION.zh-CN.md#启动时打开浏览器)
 
 默认配置复制到输出目录的 `config/config.yaml`，已有文件不会被覆盖。配置、证书和运行数据均不嵌入程序。
 
@@ -63,7 +63,7 @@ GOOS=linux GOARCH=amd64 make build
 
 构建会自动安装所需依赖。切换 Node.js/npm 版本或依赖异常时，执行 `make -B install` 强制重装；不要与其他构建任务同时运行。
 
-普通 `go run ./cmd`、`go test ./...`、`go build ./...` 不需要前端产物。手动执行带 `-tags embedweb` 的 Go 命令前，先运行 `make build` 生成资源；修改前端后需重新构建。
+普通 `go run ./cmd`、`go test ./...`、`go build ./...` 不需要前端产物。手动执行带 `-tags embedweb,nomsgpack` 的 Go 命令前，先运行 `make build` 生成资源；修改前端后需重新构建。
 
 新增前端页面时，同步更新 `internal/router/web.go` 的 SPA 回退路由。
 
@@ -75,7 +75,7 @@ GOOS=linux GOARCH=amd64 make build
 make -j2 build test
 ```
 
-`make test` 包含前端构建、lint、测试及普通和嵌入版 Go 测试、vet；浏览器测试[单独运行](../frontend/README.zh-CN.md#浏览器流程测试)。具备 CGO 和 C 编译器时补充 race 检测：
+`make test` 包含前端构建、lint 和测试，以及普通和带 `embedweb,nomsgpack` 标签的 Go 测试与 vet。浏览器测试[单独运行](../frontend/README.zh-CN.md#浏览器流程测试)。具备 CGO 和 C 编译器时可补充 race 检测：
 
 ```sh
 make test-race
@@ -113,7 +113,7 @@ go test ./internal/service ./internal/handler -run '^$' -bench 'BenchmarkFileLis
 
 [`.github/workflows/release.yml`](../.github/workflows/release.yml) 在推送 `v*` 标签时运行。版本须符合 Docker 发布的格式，例如 `v0.0.4` 或 `v0.0.4-beta.1`，标签提交须已包含在远程 `main` 中，并包含发布工作流。
 
-工作流先校验版本、检查前端 lint 和测试，执行普通及嵌入版 Go 测试与 vet，并构建一次前端。随后六个 Linux 任务并行通过 `CGO_ENABLED=0`、`embedweb` 标签交叉编译：
+工作流先校验版本、检查前端 lint 和测试，执行普通及嵌入版 Go 测试与 vet，并构建一次前端。随后六个 Linux 任务并行使用 `CGO_ENABLED=0` 和 `embedweb,nomsgpack` 标签交叉编译。
 
 | 目标平台 | 压缩包 |
 | --- | --- |
