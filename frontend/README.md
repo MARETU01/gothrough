@@ -27,7 +27,7 @@ npm run build
 npm run lint
 ```
 
-Tests use Vitest, jsdom, and React Testing Library. See [checks and CI](../docs/DEVELOPMENT.md#checks-and-continuous-integration) for project-wide validation.
+Tests use Vitest with the `vmThreads` pool, jsdom, and React Testing Library. See [checks and CI](../docs/DEVELOPMENT.md#checks-and-continuous-integration) for project-wide validation.
 
 ## Code Entry Points
 

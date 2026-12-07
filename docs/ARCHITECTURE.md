@@ -60,6 +60,8 @@ See [Transfer and APIs](TRANSFER.md) for wire formats, limits, and recovery rule
 
 ## Frontend State
 
+The SPA requests the initial language dictionary and access status concurrently. It renders after translations are ready, and the access gate mounts protected routes after the server confirms access. If the initial access check fails, the retry action sends a fresh request.
+
 The file workspace loads Explorer branches on expansion through the paginated browser API. Only the active file tab mounts a preview. The draft provider indexes drafts by full file path and retains their original versions and save attempts through tab switches and authentication expiry. The workspace blocks navigation away from the Files page while a draft or save is pending.
 
 `SpreadsheetPreview` loads on demand in a file tab and renders paginated value grids. XLSX parsing and serialization run outside mutation locks with instance-local admission. Publication acquires `FileService.mu` then `listingMu` and rechecks the source version before replacement. Protocol and limits are documented in the transfer guide.
