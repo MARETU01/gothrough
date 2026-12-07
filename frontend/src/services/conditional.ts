@@ -6,13 +6,16 @@ export type ConditionalResult<T> =
 
 /** Keep HTTP validation separate from committing the accepted page snapshot. */
 export async function conditionalGet<T>(url: string, signal?: AbortSignal, etag?: string): Promise<ConditionalResult<T>> {
-  const response = await responseApi.get<T>(url, {
+  const request = responseApi.get(url, {
     signal,
     headers: etag ? { 'If-None-Match': etag } : undefined,
-    validateStatus: status => (status >= 200 && status < 300) || (status === 304 && !!etag),
+    throwHttpErrors: status => !(status === 304 && etag),
+    // Let the validator and the cached representation belong to the same app snapshot.
+    cache: 'no-store',
   });
-  const nextEtag = response.headers.etag as string | undefined;
+  const response = await request;
+  const nextEtag = response.headers.get('ETag') ?? undefined;
   return response.status === 304
     ? { notModified: true, etag: nextEtag ?? etag }
-    : { notModified: false, data: response.data, etag: nextEtag };
+    : { notModified: false, data: await request.json<T>(), etag: nextEtag };
 }

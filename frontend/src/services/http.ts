@@ -1,30 +1,32 @@
-import axios from 'axios';
+import ky, { isHTTPError } from 'ky';
+import { isCanceledError } from '@/utils/cancellation';
+import { getErrorBody } from './httpError';
 
-const defaults = {
-    baseURL: '/api',
-    timeout: 30000,
-};
+export const responseApi = ky.create({
+  prefix: '/api',
+  baseUrl: globalThis.location?.origin,
+  // The transfer engine owns retries, including confirmation of a lost response.
+  retry: 0,
+  timeout: false,
+  totalTimeout: 30_000,
+  hooks: {
+    beforeError: [({ error }) => {
+      if (isHTTPError(error) && error.response.status === 401 &&
+          getErrorBody<{ code?: string }>(error)?.code === 'AUTH_REQUIRED') {
+        window.dispatchEvent(new Event('gothrough:auth-required'));
+      }
+      return error;
+    }],
+  },
+});
 
-// Conditional reads need status and headers as well as the response body.
-export const responseApi = axios.create(defaults);
-const api = axios.create(defaults);
-
-for (const client of [api, responseApi]) {
-    client.interceptors.response.use(undefined, error => {
-        if (error.response?.status === 401 && error.response?.data?.code === 'AUTH_REQUIRED') {
-            window.dispatchEvent(new Event('gothrough:auth-required'));
-        }
-        return Promise.reject(error);
-    });
-}
-
-// 响应拦截器：统一取出 data
-api.interceptors.response.use(
-    res => res.data,
-    err => {
-        if (!axios.isCancel(err)) console.error('请求失败:', err.message);
-        return Promise.reject(err);
-    }
-);
+const api = responseApi.extend({
+  hooks: {
+    beforeError: [({ error }) => {
+      if (!isCanceledError(error)) console.error('请求失败:', error.message);
+      return error;
+    }],
+  },
+});
 
 export default api;

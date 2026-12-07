@@ -1,5 +1,6 @@
-import { isAxiosError } from 'axios';
+import { isHTTPError } from 'ky';
 import { cancelUpload, completeUpload, getUploadStatus, initUpload, uploadChunk, type CompleteUploadResponse } from '@/services/upload';
+import { getErrorBody } from '@/services/httpError';
 import type { UploadController, UploadItem } from '@/types/upload';
 import { MAX_CONCURRENT_UPLOADS, PROGRESS_REFRESH_INTERVAL } from '@/config/upload';
 import { UploadTask } from './task';
@@ -122,9 +123,9 @@ export async function transferFile(item: UploadTask, controller: UploadControlle
       return 0;
     } catch (error) {
       checkActive();
-      const response = isAxiosError<{ code?: string; missing_chunks?: unknown }>(error) ? error.response : undefined;
-      const missing = response?.status === 400 && response.data?.code === 'MISSING_CHUNKS'
-        ? chunkIndexes(response.data.missing_chunks, session.totalChunks) : null;
+      const body = getErrorBody<{ code?: string; missing_chunks?: unknown }>(error);
+      const missing = isHTTPError(error) && error.response.status === 400 && body?.code === 'MISSING_CHUNKS'
+        ? chunkIndexes(body.missing_chunks, session.totalChunks) : null;
       if (!missing?.size) throw error;
       const received: number[] = [];
       for (let i = 0; i < session.totalChunks; i++) {

@@ -1,17 +1,8 @@
+import { NetworkError } from 'ky';
 import api from './http';
 import { uploadRetryDelay, waitForRetry } from '@/utils/uploadRetry';
 
-/**
- * 大文件分块上传相关接口。
- *
- * 统一复用 src/services/http.ts 中封装的 axios 实例：
- *   - baseURL: '/api'  → 实际请求 /api/upload/init、/api/upload/chunk、
- *                        /api/upload/complete、/api/upload/cancel
- *   - 响应拦截器已取出 data，所以这里用 post<T, T> 让返回值直接是业务数据
- *
- */
-
-/** 接口路径（相对于 api 实例的 baseURL） */
+/** 接口路径（相对于 /api） */
 export const UPLOAD_ENDPOINTS = {
   init: '/upload/init',
   chunk: '/upload/chunk',
@@ -49,7 +40,7 @@ export interface ActiveUploadResponse extends InitUploadResponse {
 
 export function getUploadStatus(sessionId: string, signal?: AbortSignal) {
   type UploadStatus = CompleteUploadResponse | ActiveUploadResponse;
-  return api.get<UploadStatus, UploadStatus>('/upload/status/' + encodeURIComponent(sessionId), { signal });
+  return api.get('/upload/status/' + encodeURIComponent(sessionId), { signal }).json<UploadStatus>();
 }
 
 export interface CancelUploadResponse {
@@ -60,7 +51,7 @@ export interface CancelUploadResponse {
 
 /** 初始化上传会话：POST /api/upload/init */
 export function initUpload(payload: InitUploadRequest) {
-  return api.post<InitUploadResponse, InitUploadResponse>(UPLOAD_ENDPOINTS.init, payload);
+  return api.post(UPLOAD_ENDPOINTS.init, { json: payload }).json<InitUploadResponse>();
 }
 
 export interface UploadChunkOptions {
@@ -68,10 +59,10 @@ export interface UploadChunkOptions {
   chunkIndex: number;
   /** 分块二进制内容（File.slice 的结果） */
   chunk: Blob;
-  /** 取消信号：abort 后立即中断该分块请求（axios 原生支持） */
+  /** 取消信号：abort 后立即中断该分块请求 */
   signal?: AbortSignal;
   /**
-   * axios 上传进度回调：本分块已发送字节 / 本分块总字节。
+   * 上传进度回调：本分块已发送字节 / 本分块总字节。
    * 进度总量以当前分块大小为准。
    */
   onProgress?: (loaded: number, total: number) => void;
@@ -85,16 +76,54 @@ export function uploadChunk({
   signal,
   onProgress,
 }: UploadChunkOptions) {
-  return api.post<UploadChunkResponse, UploadChunkResponse>(UPLOAD_ENDPOINTS.chunk, chunk, {
-    params: { session_id: sessionId, chunk_index: chunkIndex },
+  return api.post(UPLOAD_ENDPOINTS.chunk, {
+    searchParams: { session_id: sessionId, chunk_index: chunkIndex },
     headers: { 'Content-Type': 'application/octet-stream' },
-    // 分块可能很大，覆盖实例默认的 30s 超时，避免中途被 abort
-    timeout: 0,
+    totalTimeout: false,
     signal,
-    onUploadProgress: (event) => {
-      if (!onProgress) return;
-      onProgress(event.loaded, event.total ?? chunk.size);
-    },
+    fetch: request => sendChunk(request, chunk, onProgress),
+  }).json<UploadChunkResponse>();
+}
+
+// Ky handles status, error bodies and auth. XHR provides upload progress on HTTP/1.1.
+function sendChunk(request: Request, chunk: Blob, onProgress: UploadChunkOptions['onProgress']): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const { signal } = request;
+    signal.throwIfAborted();
+    const xhr = new XMLHttpRequest();
+    if (onProgress) {
+      xhr.upload.onprogress = event => onProgress(event.loaded, event.lengthComputable ? event.total : chunk.size);
+    }
+    xhr.open(request.method, request.url);
+    xhr.responseType = 'arraybuffer';
+    request.headers.forEach((value, name) => xhr.setRequestHeader(name, value));
+
+    const abort = () => xhr.abort();
+    const cleanup = () => signal.removeEventListener('abort', abort);
+    xhr.onloadend = cleanup;
+    xhr.onabort = () => reject(signal.reason ?? new DOMException('Upload aborted', 'AbortError'));
+    xhr.onerror = () => reject(new NetworkError(request));
+    xhr.onload = () => {
+      try {
+        const headers = new Headers();
+        for (const line of xhr.getAllResponseHeaders().split(/\r?\n/)) {
+          const separator = line.indexOf(':');
+          if (separator > 0) headers.append(line.slice(0, separator), line.slice(separator + 1).trim());
+        }
+        const body = [204, 205, 304].includes(xhr.status) ? null : xhr.response as ArrayBuffer | null;
+        resolve(new Response(body, { status: xhr.status, statusText: xhr.statusText, headers }));
+      } catch (error) {
+        reject(error);
+      }
+    };
+
+    signal.addEventListener('abort', abort, { once: true });
+    try {
+      xhr.send(chunk);
+    } catch (error) {
+      cleanup();
+      reject(error);
+    }
   });
 }
 
@@ -104,9 +133,9 @@ export async function completeUpload(sessionId: string, signal?: AbortSignal): P
   for (let retry = 0; ; retry++) {
     try {
       // fsync for a large file can take longer than the default request timeout.
-      return await api.post<CompleteUploadResponse, CompleteUploadResponse>(UPLOAD_ENDPOINTS.complete, {
-        session_id: sessionId,
-      }, { signal: abort, timeout: 0 });
+      return await api.post(UPLOAD_ENDPOINTS.complete, {
+        json: { session_id: sessionId }, signal: abort, totalTimeout: false,
+      }).json<CompleteUploadResponse>();
     } catch (error) {
       if (abort.aborted || uploadRetryDelay(error, 0) === null) throw error;
       // The publication may have succeeded even though its response was lost.
@@ -124,7 +153,5 @@ export async function completeUpload(sessionId: string, signal?: AbortSignal): P
 
 /** 放弃上传、清理服务端会话：POST /api/upload/cancel */
 export function cancelUpload(sessionId: string) {
-  return api.post<CancelUploadResponse, CancelUploadResponse>(UPLOAD_ENDPOINTS.cancel, {
-    session_id: sessionId,
-  });
+  return api.post(UPLOAD_ENDPOINTS.cancel, { json: { session_id: sessionId } }).json<CancelUploadResponse>();
 }

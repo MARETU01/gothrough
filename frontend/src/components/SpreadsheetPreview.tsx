@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next';
 import { useEditorDraft } from '@/contexts/EditorDraftContext';
 import { createSaveID, createSpreadsheetSaveAttempt, downloadFileUrl, getSpreadsheetPreview, getSpreadsheetSaveStatus, MAX_SPREADSHEET_SAVE_BODY_BYTES, saveSpreadsheetOperation, type SpreadsheetChange, type SpreadsheetSaveAttempt, type SpreadsheetSaveResult, type SpreadsheetPreview as Workbook } from '@/services/files';
-import { isAxiosError } from 'axios';
+import { isHTTPError } from 'ky';
 import { apiErrorDescriptor, getErrorBody } from '@/services/errors';
 import { message, translateMessage, type Message } from '@/i18n/messages';
 import { Button } from './ui/button';
@@ -210,7 +210,7 @@ export default function SpreadsheetPreview({ name, onClose, onSaved, inline, onB
     } catch (reason) {
       if (!alive.current) return;
       if (confirmation.version) { setError(message('sheet.savedPreviewUnavailable')); return; }
-      const status = isAxiosError(reason) ? reason.response?.status : undefined;
+      const status = isHTTPError(reason) ? reason.response.status : undefined;
       if (confirmation.phase === 'write' && status && status < 500 && status !== 408 && status !== 429) {
         setOperation(undefined); rememberDraft(changes); setError(apiErrorDescriptor(reason));
         const code = getErrorBody<{ code?: string }>(reason)?.code;

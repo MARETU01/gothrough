@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useEditorDraft } from '@/contexts/EditorDraftContext';
 import { createTextSaveAttempt, downloadFileUrl, getFilePreview, getTextSaveStatus, previewFileUrl, saveTextOperation, type FilePreviewInfo, type TextSaveAttempt, type TextSaveResult } from '@/services/files';
-import { isAxiosError } from 'axios';
+import { isHTTPError } from 'ky';
 import { apiErrorDescriptor, getErrorBody } from '@/services/errors';
 import { message, translateMessage, type Message } from '@/i18n/messages';
 import { Button } from './ui/button';
@@ -130,7 +130,7 @@ function TextMediaPreview({ name, onClose, onSaved, inline, onBusyChange }: File
     } catch (reason) {
       if (!alive.current) return;
       if (confirmation.version) { setEditError(message('edit.savedPreviewUnavailable')); return; }
-      const status = isAxiosError(reason) ? reason.response?.status : undefined;
+      const status = isHTTPError(reason) ? reason.response.status : undefined;
       if (confirmation.phase === 'write' && status && status < 500 && status !== 408 && status !== 429) {
         setOperation(undefined); remember(); setEditError(apiErrorDescriptor(reason));
         const code = getErrorBody<{ code?: string }>(reason)?.code;

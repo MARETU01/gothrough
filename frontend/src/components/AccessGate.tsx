@@ -1,7 +1,8 @@
 import { useCallback, useContext, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LockKeyhole, ArrowRight, ShieldCheck } from 'lucide-react';
-import { responseApi } from '@/services/http';
+import { isHTTPError } from 'ky';
+import { getAccessStatus, loginAccess, logoutAccess, type AccessState } from '@/services/auth';
 import { AccessContext } from '@/contexts/AccessContext';
 import { useEditorDraft } from '@/contexts/EditorDraftContext';
 import { UploadQueueContext } from '@/contexts/UploadQueueContext';
@@ -10,8 +11,6 @@ import { Button } from './ui/button';
 import { StatusMessage } from './StatusMessage';
 import { RefreshButton } from './RefreshButton';
 import './AccessGate.css';
-
-type AccessState = { enabled: boolean; authenticated: boolean };
 
 export function AccessGate({ children }: { children: ReactNode }) {
   const { t } = useTranslation();
@@ -25,9 +24,9 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState(false);
   const check = useCallback(async (signal?: AbortSignal) => {
     try {
-      const response = await responseApi.get<AccessState>('/auth/status', { signal });
+      const status = await getAccessStatus(signal);
       if (signal?.aborted) return;
-      setAccess(response.data);
+      setAccess(status);
       setError('');
     } catch { if (!signal?.aborted) setError('auth.unavailable'); }
   }, []);
@@ -58,12 +57,12 @@ export function AccessGate({ children }: { children: ReactNode }) {
     setBusy(true);
     setError('');
     try {
-      const response = await responseApi.post<AccessState>('/auth/login', { password });
+      const status = await loginAccess(password);
       setPassword('');
-      setAccess(response.data);
-      if (response.data.authenticated) queue?.resumeAfterAuth();
+      setAccess(status);
+      if (status.authenticated) queue?.resumeAfterAuth();
     } catch (cause) {
-      const status = (cause as { response?: { status?: number } }).response?.status;
+      const status = isHTTPError(cause) ? cause.response.status : undefined;
       setError(status === 401 ? 'auth.invalid' : status === 429 ? 'auth.rateLimited' : 'auth.unavailable');
     } finally { setBusy(false); }
   }
@@ -71,7 +70,7 @@ export function AccessGate({ children }: { children: ReactNode }) {
   const logout = useCallback(async () => {
     setError('');
     try {
-      await responseApi.post('/auth/logout');
+      await logoutAccess();
       setPassword('');
       setAccess({ enabled: true, authenticated: false });
       discardForLogout?.();

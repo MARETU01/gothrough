@@ -17,6 +17,8 @@ npm run dev
 
 Direct dependencies are saved as exact versions. When updating dependencies, update both `package.json` and `package-lock.json`.
 
+API services use Ky with automatic retries disabled. Chunk uploads use an XMLHttpRequest transport through Ky so progress and cancellation work on ordinary HTTP connections. The upload service and engine manage retries and confirm completion against the existing session.
+
 Vite proxies `/api` to `http://127.0.0.1:9815` by default; see the [development proxy configuration](../docs/CONFIGURATION.md#frontend-development-proxy) to change it. The default release embeds the frontend in Go and needs no additional proxy. Separate frontend deployments require an `/api` reverse proxy and page route fallback.
 
 ```sh
