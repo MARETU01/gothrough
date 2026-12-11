@@ -10,8 +10,8 @@ export default function HomePage() {
   usePageTitle(t("app.title"));
 
   return (
-    <main className="home-page">
-      <div className="home-container">
+    <main className="content-page">
+      <div className="page-frame">
         <header className="home-header">
           <p className="home-eyebrow">{t("文件与文本共享")}</p>
           <h1>GoThrough</h1>

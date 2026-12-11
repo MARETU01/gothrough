@@ -1,6 +1,4 @@
-.home-page { flex: 1; padding: 56px 24px 40px; color: #345650; }
-.home-container { width: 100%; max-width: 1100px; margin: 0 auto; }
-.home-header { padding: 20px 0 44px; text-align: center; }
+.home-header { padding-bottom: 44px; text-align: center; }
 .home-eyebrow { display: inline-block; padding: 6px 16px; border: 1px solid #a7d8d2; border-radius: 50px; background: rgba(255,255,255,.6); color: #00796b; font-size: 13px; }
 .home-header h1 { margin: 20px 0 12px; color: #00695c; font-size: clamp(40px, 6vw, 64px); font-weight: 700; letter-spacing: -.04em; }
 .home-intro { font-size: clamp(20px, 3vw, 26px); font-weight: 500; color: #00796b; }
@@ -19,8 +17,7 @@
 .home-sharing h2 { margin: 0 0 8px; font-size: 16px; color: #00695c; }
 .home-sharing p { font-size: 13px; line-height: 1.8; color: #546e6a; }
 @media (max-width: 768px) {
-  .home-page { padding: 20px 16px; }
-  .home-header { padding: 0 0 24px; }
+  .home-header { padding-bottom: 24px; }
   .home-header h1 { margin-top: 12px; }
   .home-intro { font-size: 18px; }
   .home-description { margin-top: 10px; font-size: 14px; }

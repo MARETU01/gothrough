@@ -55,6 +55,8 @@ Requests, responses, and recovery rules belong to [Transfer and APIs](../docs/TR
 
 The shared `Select` uses a native form control. Browsers that support customizable select apply the shared picker styles. Other browsers use their system picker.
 
+The home and feature pages share the same spacing below navigation at each viewport size. Upload, Files, and Clipboard share `PageHeader` and the content panel styles. The Files panel can expand further to accommodate the Explorer, tabs, and file list. The root layout applies that width to the loading and error states as well.
+
 The Files page has a collapsible Explorer and a tab area for the file list and previews. The file list uses cards when its panel is at most 870 px wide and a table when there is more room. Disk statistics start collapsed at viewport widths up to 600 px and in short landscape viewports. Browser tests cover tabbed drafts, both list layouts, narrow clipboard layouts, Chinese and English labels, and deletion confirmation.
 
 ## Browser workflow tests

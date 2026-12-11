@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 async function navigate(page: Page, path: string) {
-  const toggle = page.getByRole('button', { name: '展开导航菜单' });
+  const toggle = page.getByRole('button', { name: /展开导航菜单|Open navigation menu/ });
   if (await toggle.isVisible()) await toggle.click();
   await page.locator(`.navigation a[href="${path}"]`).click();
 }
@@ -83,6 +83,52 @@ test('navigation works with touch widths, keyboard dismissal, and English text',
   if (await toggle.isVisible()) await toggle.click();
   await expect(page.locator('.navigation a[href="/clipboard"]')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('aligns the page frame and feature headings when switching routes', async ({ page }) => {
+  test.setTimeout(60_000);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.getByRole('combobox', { name: '界面语言' }).selectOption('en');
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+
+  const measureLayout = () => page.getByRole('main').evaluate(main => {
+    const frame = main.firstElementChild!.getBoundingClientRect();
+    const title = main.querySelector('h1')!.getBoundingClientRect();
+    return {
+      topGap: frame.top + scrollY - document.querySelector('.navigation')!.getBoundingClientRect().height,
+      titleInset: title.top - frame.top,
+      width: frame.width,
+      fits: document.documentElement.scrollWidth <= innerWidth,
+    };
+  });
+
+  for (const [width, height] of [[1440, 900], [768, 900], [667, 375], [320, 568]]) {
+    await page.setViewportSize({ width, height });
+    await navigate(page, '/');
+    await expect(page.getByRole('heading', { level: 1, name: 'GoThrough' })).toBeVisible();
+    const home = await measureLayout();
+
+    await navigate(page, '/upload');
+    await expect(page.getByRole('heading', { level: 1, name: 'Upload files' })).toBeVisible();
+    const upload = await measureLayout();
+
+    await navigate(page, '/files');
+    await expect(page.getByRole('heading', { level: 1, name: 'Uploaded files' })).toBeVisible();
+    const files = await measureLayout();
+
+    await navigate(page, '/clipboard');
+    await expect(page.getByRole('heading', { level: 1, name: 'Shared clipboard' })).toBeVisible();
+    const clipboard = await measureLayout();
+
+    for (const feature of [upload, files, clipboard]) {
+      expect(feature.topGap).toBeCloseTo(home.topGap);
+      expect(feature.titleInset).toBeCloseTo(upload.titleInset);
+      expect(feature.fits).toBe(true);
+    }
+    expect(clipboard.width).toBeCloseTo(upload.width);
+    if (width === 1440) expect(files.width).toBeGreaterThan(upload.width);
+    else expect(files.width).toBeCloseTo(upload.width);
+  }
 });
 
 test('uploads, previews, edits, and downloads a file, then publishes clipboard text', async ({ page }, testInfo) => {
@@ -189,27 +235,40 @@ test('fits file and clipboard controls in compact layouts', async ({ page }) => 
 test('keeps navigation and the upload queue available if a page module fails', { tag: '@desktop-only' }, async ({ page }, testInfo) => {
   let releaseChunk!: () => void;
   const holdChunk = new Promise<void>(resolve => { releaseChunk = resolve; });
+  let releasePage!: () => void;
+  const holdPage = new Promise<void>(resolve => { releasePage = resolve; });
   let chunkStarted = false;
   await page.route('**/api/upload/chunk?*', async route => {
     chunkStarted = true;
     await holdChunk;
     await route.continue().catch(() => {});
   });
-  await page.route(url => url.pathname.endsWith('/src/pages/Files/FilesPage.tsx'), route => route.abort());
+  await page.route(url => url.pathname.endsWith('/src/pages/Files/FilesPage.tsx'), async route => {
+    await holdPage;
+    await route.abort().catch(() => {});
+  });
+  const panelWidth = () => page.locator('main > .content-container').evaluate(element => element.getBoundingClientRect().width);
   const name = `route-error-${testInfo.project.name}-${Date.now()}.txt`;
   try {
     await navigate(page, '/upload');
     await page.getByLabel('上传文件', { exact: true }).setInputFiles({ name, mimeType: 'text/plain', buffer: Buffer.from('continue in background') });
     await page.getByRole('button', { name: '开始上传', exact: true }).click();
     await expect.poll(() => chunkStarted).toBe(true);
+    const uploadWidth = await panelWidth();
     await navigate(page, '/files');
+    await expect(page.getByText('正在加载页面…')).toBeVisible();
+    const loadingWidth = await panelWidth();
+    expect(loadingWidth).toBeGreaterThan(uploadWidth);
+    releasePage();
     await expect(page.getByRole('alert')).toContainText('此页面加载失败');
+    expect(await panelWidth()).toBeCloseTo(loadingWidth);
     await expect(page.getByRole('navigation', { name: '主导航' })).toBeVisible();
     await navigate(page, '/upload');
     await expect(page.getByRole('button', { name: '全部暂停', exact: true })).toBeVisible();
     releaseChunk();
     await expect(page.getByText('上传成功', { exact: true })).toBeVisible();
   } finally {
+    releasePage();
     releaseChunk();
   }
 });

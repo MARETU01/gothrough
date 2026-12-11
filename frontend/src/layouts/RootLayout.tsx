@@ -1,9 +1,10 @@
 import { Component, Suspense, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, Outlet, useLocation } from 'react-router';
+import { Link, matchPath, Outlet, useLocation } from 'react-router';
 import { Navigation } from './Navigation';
 import { StatusMessage } from '@/components/StatusMessage';
 import { Button } from '@/components/ui/button';
+import { features } from '@/config/features';
 
 class PageErrorBoundary extends Component<{ children: ReactNode; fallback: ReactNode }, { failed: boolean }> {
   state = { failed: false };
@@ -17,8 +18,9 @@ class PageErrorBoundary extends Component<{ children: ReactNode; fallback: React
 export const RootLayout: React.FC = () => {
   const { t } = useTranslation();
   const { pathname } = useLocation();
+  const feature = features.find(({ path }) => matchPath(path, pathname));
   return (
-    <div className="app">
+    <div className="app" data-page-width={feature?.wide ? 'wide' : undefined}>
       <Navigation />
       <PageErrorBoundary key={pathname} fallback={
         <main className="content-page">
