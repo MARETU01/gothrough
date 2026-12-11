@@ -9,6 +9,7 @@ import { formatElapsed, formatSpeed } from "@/utils/format";
 import { getFileKey } from "@/utils/upload";
 import { Button } from "@/components/ui/button";
 import { StatusMessage } from "@/components/StatusMessage";
+import { PageHeader } from "@/layouts/PageHeader";
 import { FolderOpen, Files, Play, Pause, X, Upload, Check } from "lucide-react";
 import "./UploadPage.css";
 
@@ -51,54 +52,55 @@ const UploadPage: FC = () => {
   }
 
   return (
-    <main className="upload-page">
-      <div className="container">
-        <h1>{t("文件上传")}</h1>
-        <p className="subtitle">{t("支持拖入文件夹并保留目录结构，切换页面后仍会继续上传")}</p>
-
-        <div className="nav-links">
-          <Button asChild variant="outline"><Link to="/files"><Files aria-hidden="true" />{t("查看已上传文件")}</Link></Button>
-          {items.length > 0 &&
-            (running ? (
-              <>
-                {canceling ? (
-                  <span role="status">{t("正在取消，请稍候…")}</span>
-                ) : globalPaused ? (
+    <main className="upload-page content-page">
+      <div className="content-container">
+        <PageHeader
+          title={t("文件上传")}
+          description={t("支持拖入文件夹并保留目录结构，切换页面后仍会继续上传")}
+          actions={<>
+            <Button asChild variant="outline"><Link to="/files"><Files aria-hidden="true" />{t("查看已上传文件")}</Link></Button>
+            {items.length > 0 &&
+              (running ? (
+                <>
+                  {canceling ? (
+                    <span role="status">{t("正在取消，请稍候…")}</span>
+                  ) : globalPaused ? (
+                    <Button
+                      type="button"
+                      variant="default"
+                      onClick={resumeAll}
+                    >
+                      <Play aria-hidden="true" />{t("全部恢复")}</Button>
+                  ) : (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={pauseAll}
+                    >
+                      <Pause aria-hidden="true" />{t("全部暂停")}</Button>
+                  )}
                   <Button
                     type="button"
-                    variant="default"
-                    onClick={resumeAll}
+                    variant="destructive"
+                    disabled={canceling}
+                    onClick={cancelAll}
                   >
-                    <Play aria-hidden="true" />{t("全部恢复")}</Button>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={pauseAll}
-                  >
-                    <Pause aria-hidden="true" />{t("全部暂停")}</Button>
-                )}
+                    <X aria-hidden="true" />{t("取消全部")}</Button>
+                </>
+              ) : pendingCount > 0 || errorCount > 0 ? (
                 <Button
                   type="button"
-                  variant="destructive"
-                  disabled={canceling}
-                  onClick={cancelAll}
+                  variant="default"
+                  onClick={startAllUploads}
+                  disabled={readingFolders}
                 >
-                  <X aria-hidden="true" />{t("取消全部")}</Button>
-              </>
-            ) : pendingCount > 0 || errorCount > 0 ? (
-              <Button
-                type="button"
-                variant="default"
-                onClick={startAllUploads}
-                disabled={readingFolders}
-              >
-                <Upload aria-hidden="true" />{t("开始上传")}</Button>
-            ) : successCount > 0 ? (
-              <Button type="button" variant="default" onClick={() => chooseFiles(true)}>
-                <Check aria-hidden="true" />{t("继续上传更多文件")}</Button>
-            ) : null)}
-        </div>
+                  <Upload aria-hidden="true" />{t("开始上传")}</Button>
+              ) : successCount > 0 ? (
+                <Button type="button" variant="default" onClick={() => chooseFiles(true)}>
+                  <Check aria-hidden="true" />{t("继续上传更多文件")}</Button>
+              ) : null)}
+          </>}
+        />
 
         <div
           className={`upload-area${dragOver ? " dragover" : ""}`}

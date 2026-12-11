@@ -1,7 +1,7 @@
 import { message, translateMessage, type Message } from '@/i18n/messages';
 import { useTranslation } from 'react-i18next';
 import { useCallback, useRef, useState } from 'react';
-import { Clipboard, Copy, Download, Send } from 'lucide-react';
+import { Copy, Download, Send } from 'lucide-react';
 import { ConfirmPanel } from '@/components/ConfirmActions';
 import { DeleteAction, DeleteButton } from '@/components/DeleteButton';
 import { RefreshButton } from '@/components/RefreshButton';
@@ -9,6 +9,7 @@ import { Timestamp } from '@/components/Timestamp';
 import { ImagePreview } from '@/components/MediaPreview';
 import { Button } from '@/components/ui/button';
 import { StatusMessage } from '@/components/StatusMessage';
+import { PageHeader } from '@/layouts/PageHeader';
 import {
   CLIPBOARD_MAX_BYTES, CLIPBOARD_MAX_ENTRIES,
   createClipboard, createClipboardImage, fetchClipboardImage, getClipboardImageSettings, deleteClipboard, clearClipboard, listClipboard, type ClipboardEntry, type ClipboardImageSettings,
@@ -184,13 +185,11 @@ export default function ClipboardPage() {
       const file = Array.from(event.clipboardData.items).find(item => item.kind === 'file' && item.type.startsWith('image/'))?.getAsFile();
       if (file) { event.preventDefault(); setImageFile(file); }
     }}>
-      <div className="clipboard-container content-container">
-        <header className="clipboard-header">
-          <div>
-            <h1><Clipboard aria-hidden="true" />{t("共享剪贴板")}</h1>
-            <p>{t("在设备之间分享文本和图片，粘贴、发布，然后在另一台设备上复制。")}</p>
-          </div>
-        </header>
+      <div className="content-container">
+        <PageHeader
+          title={t("共享剪贴板")}
+          description={t("在设备之间分享文本和图片，粘贴、发布，然后在另一台设备上复制。")}
+        />
 
         <form className="clipboard-composer" onSubmit={event => { event.preventDefault(); void publish(); }}>
           <div className="clipboard-compose-header">

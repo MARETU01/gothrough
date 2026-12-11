@@ -15,6 +15,7 @@ import { ArrowUp, ChevronDown, ChevronRight, Download, File, Folder, FolderTree,
 import { DeleteAction } from '@/components/DeleteButton';
 import { RefreshButton } from '@/components/RefreshButton';
 import { Timestamp } from '@/components/Timestamp';
+import { PageHeader } from '@/layouts/PageHeader';
 import { useAutoRefresh } from '@/hooks/useAutoRefresh';
 import { DISK_REFRESH_INTERVAL_MS, FILE_SEARCH_DELAY_MS, FILES_REFRESH_INTERVAL_MS } from '@/config/files';
 import { FileSelectionBar } from './FileSelectionBar';
@@ -290,14 +291,15 @@ export default function FilesPage() {
 
   return (
     <main className="files-page content-page">
-      <div className="files-container content-container">
-        <header className="files-header">
-          <div><h1>{t("已上传文件")}</h1><p className="files-sync-note">{autoPaused ? t("操作期间暂停自动更新") : t('files.interval', { seconds: FILES_REFRESH_INTERVAL_MS / 1000 })}</p></div>
-          <div className="files-actions">
+      <div className="content-container">
+        <PageHeader
+          title={t("已上传文件")}
+          description={autoPaused ? t("操作期间暂停自动更新") : t('files.interval', { seconds: FILES_REFRESH_INTERVAL_MS / 1000 })}
+          actions={<>
             <RefreshButton loading={listingBusy || diskLoading} disabled={mutationBusy} onClick={manualRefresh} />
             <Button asChild><Link to="/upload"><Upload aria-hidden="true" />{t("上传文件")}</Link></Button>
-          </div>
-        </header>
+          </>}
+        />
         <div className="file-workspace">
           <Button type="button" className="workspace-explorer-toggle" variant="outline" aria-expanded={explorerExpanded} aria-controls={explorerId}
             onClick={() => setExplorerExpanded(value => !value)}><FolderTree aria-hidden="true" />{t('workspace.explorer')}</Button>
