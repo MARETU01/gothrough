@@ -46,6 +46,17 @@ export const getDiskInfo = (signal?: AbortSignal) => api.get('/disk-info', { sig
 
 export const downloadFileUrl = (name: string) => '/api/files/' + encodeURIComponent(name);
 
+export interface FileChange {
+  action: 'folder' | 'text' | 'rename' | 'move';
+  directory?: string;
+  name?: string;
+  source?: string;
+  delete_version?: string;
+}
+
+export const changeFile = (change: FileChange, signal: AbortSignal) =>
+  api.post('/file-change', { json: change, signal }).json<{ name: string }>();
+
 export interface FileSelection { path: string; folder: boolean; delete_version?: string }
 export interface DeleteSelectionResult { path: string; deleted: boolean; code?: string; error?: string }
 export const deleteSelection = (entries: FileSelection[], signal?: AbortSignal) =>

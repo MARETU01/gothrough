@@ -42,6 +42,7 @@
 | GET | `/api/spreadsheet-saves/:operation_id?filename=book.xlsx` | 确认表格保存操作结果 |
 | GET | `/api/disk-info` | 获取磁盘信息 |
 | GET | `/api/batch-download?path=a&path=docs` | 流式下载所选文件及文件夹 ZIP |
+| POST | `/api/file-change` | 新建文件夹、文本文件，重命名或移动单个普通文件 |
 | POST | `/api/batch-delete` | 批量删除，逐项返回结果 |
 
 URL 中的路径和查询参数需要 URL 编码；JSON 请求体中的路径使用原始值。下载响应头编码国际化文件名，并保留 Range 支持。
@@ -57,6 +58,20 @@ URL 中的路径和查询参数需要 URL 编码；JSON 请求体中的路径使
 磁盘信息独立通过 `GET /api/disk-info` 获取，包含总量、已用、可用值及显示值，`disk_pct`、`disk_pct_warning` 和上传总量。
 
 列表使用 `Cache-Control: no-store` 和查询专属 ETag；同一查询发送 `If-None-Match`，未变化返回无正文的 `304`。仅复用已接受的版本，手动刷新发送 `refresh=1`，重新扫描并获取完整数据。连续无变化的扫描将间隔从 2 秒逐步延长至最多 30 秒，发现变化后恢复为 2 秒。上传、编辑和删除立即使缓存失效；外部变更在下次扫描发现（最多 30 秒加轮询和扫描耗时），手动刷新可跳过等待；磁盘变化不影响 ETag。缓存实现见[架构说明](ARCHITECTURE.zh-CN.md#查询与-http-响应)。
+
+### 新建、重命名和移动
+
+在当前路径旁选择**新建文件夹**或**新建文本文件**。空文件夹会保留并显示。新建文本文件后直接进入编辑器，可以保留默认的 .txt 扩展名，也可以使用其他支持编辑的文本扩展名。点击文件行的铅笔图标重命名，点击文件夹箭头图标选择目标目录，再点**移动到此处**。操作前请先保存或关闭相关草稿。
+
+向 `POST /api/file-change` 提交 JSON，最大 64 KiB。相对路径使用正斜杠，根目录用空字符串表示。成功后返回最终相对路径 `name` 并使列表缓存失效。
+
+| action | 其他字段 |
+| --- | --- |
+| `folder`、`text` | `directory` 和不含路径分隔符的 `name` |
+| `rename` | `source`、列表返回的当前 `delete_version` 和新名称 `name` |
+| `move` | `source`、列表返回的当前 `delete_version` 和已存在的目标目录 `directory` |
+
+源文件已变化或目标名称被占用时返回 409。移动和重命名先在同一文件系统内创建硬链接，再移除原路径。如果移除失败，返回 `MOVE_INCOMPLETE`，请刷新并检查两个路径。
 
 ### 批量操作
 

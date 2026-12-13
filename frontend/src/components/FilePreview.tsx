@@ -21,6 +21,7 @@ export interface FilePreviewProps {
   onClose: () => void;
   onSaved?: () => void;
   inline?: boolean;
+  startEditing?: boolean;
   onBusyChange?: (busy: boolean) => void;
 }
 
@@ -32,9 +33,10 @@ export function FilePreview(props: FilePreviewProps) {
     : <TextMediaPreview {...props} />;
 }
 
-function TextMediaPreview({ name, onClose, onSaved, inline, onBusyChange }: FilePreviewProps) {
+function TextMediaPreview({ name, onClose, onSaved, inline, startEditing, onBusyChange }: FilePreviewProps) {
   const { t } = useTranslation();
   const preserved = useEditorDraft();
+  const [editOnOpen] = useState(startEditing);
   const [restored] = useState(() => {
     const draft = preserved.drafts.get(name);
     return draft?.kind === 'spreadsheet' ? undefined : draft;
@@ -168,12 +170,17 @@ function TextMediaPreview({ name, onClose, onSaved, inline, onBusyChange }: File
     if (restored) return;
     const controller = new AbortController();
     void getFilePreview(name, controller.signal).then(result => {
-      if (!controller.signal.aborted) setInfo(result);
+      if (controller.signal.aborted) return;
+      setInfo(result);
+      if (editOnOpen && result.kind === 'text' && result.version) {
+        setDraft(result.text);
+        setEditing(true);
+      }
     }).catch(reason => {
       if (!controller.signal.aborted) setError(apiErrorDescriptor(reason));
     });
     return () => controller.abort();
-  }, [name, restored, loadAttempt]);
+  }, [name, restored, loadAttempt, editOnOpen]);
 
   const url = previewFileUrl(name);
   return <PreviewSurface inline={inline} title={name} downloadUrl={downloadFileUrl(name)} busy={saving || reloading} onClose={close} onKeyDown={event => {

@@ -52,18 +52,23 @@ func newBrowserIndex(files []model.FileInfo) *browserIndex {
 	index := &browserIndex{children: map[string][]BrowserEntry{"": {}}, pages: make(map[BrowserQuery]BrowserPage)}
 	for _, file := range files {
 		parts := strings.Split(file.Name, "/")
-		parent := ""
-		for i := 0; i < len(parts)-1; i++ {
-			name := strings.Join(parts[:i+1], "/")
-			if _, exists := index.children[name]; !exists {
-				index.children[name] = []BrowserEntry{}
-				index.children[parent] = append(index.children[parent], BrowserEntry{FileInfo: model.FileInfo{Name: name, SizeDisplay: "—"}, Folder: true, Label: parts[i]})
-			}
-			parent = name
-		}
+		parent := index.addFolders(parts[:len(parts)-1])
 		index.children[parent] = append(index.children[parent], BrowserEntry{FileInfo: file, Label: parts[len(parts)-1]})
 	}
 	return index
+}
+
+func (index *browserIndex) addFolders(parts []string) string {
+	parent := ""
+	for i := 0; i < len(parts); i++ {
+		name := strings.Join(parts[:i+1], "/")
+		if _, exists := index.children[name]; !exists {
+			index.children[name] = []BrowserEntry{}
+			index.children[parent] = append(index.children[parent], BrowserEntry{FileInfo: model.FileInfo{Name: name, SizeDisplay: "—"}, Folder: true, Label: parts[i]})
+		}
+		parent = name
+	}
+	return parent
 }
 
 func (s *FileService) FileBrowserSnapshot(query BrowserQuery) (BrowserPage, uint64, error) {
@@ -75,6 +80,13 @@ func (s *FileService) FileBrowserSnapshot(query BrowserQuery) (BrowserPage, uint
 	if listing.browser == nil {
 		s.listingMu.Unlock()
 		index := newBrowserIndex(listing.files)
+		// Include empty directories, even when none of their ancestors has files.
+		for name := range listing.directories {
+			if _, ok := index.children[name]; ok {
+				continue
+			}
+			index.addFolders(strings.Split(name, "/"))
+		}
 		s.listingMu.Lock()
 		if listing.browser == nil {
 			listing.browser = index
