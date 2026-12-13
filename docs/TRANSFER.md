@@ -42,6 +42,7 @@ All endpoints use `/api`. With password protection enabled, file, upload, disk, 
 | GET | `/api/spreadsheet-saves/:operation_id?filename=book.xlsx` | Confirm a spreadsheet save operation |
 | GET | `/api/disk-info` | Get disk information |
 | GET | `/api/batch-download?path=a&path=docs` | Stream selected files/folders as ZIP |
+| POST | `/api/file-change` | Create a folder or text file, rename or move one regular file |
 | POST | `/api/batch-delete` | Delete a selection with per-item results |
 
 URL-encode paths and query parameters in URLs; send literal paths in JSON bodies. Download headers encode international filenames and retain Range support.
@@ -57,6 +58,20 @@ Required response fields are `files` (`name`, `size`, `size_display`, `mtime`, `
 Fetch disk information separately through `GET /api/disk-info`: total, used, and free values/displays, `disk_pct`, `disk_pct_warning`, and upload totals.
 
 Listings use `Cache-Control: no-store` and query-specific ETags. Send `If-None-Match` for the same query; unchanged content returns an empty `304`. Reuse only accepted validators; manual refresh sends `refresh=1` to revalidate the scan cache and fetch full data. Unchanged scans back off from 2 seconds to at most 30 seconds; changed scans reset to 2 seconds. Uploads, edits, and deletions invalidate caches immediately. External changes appear on the next scan (up to 30 seconds plus polling/scan time); explicit refresh bypasses that wait. Disk changes do not affect ETags. See [cache architecture](ARCHITECTURE.md#queries-and-http-responses).
+
+### Creating, renaming and moving
+
+Use **New folder** or **New text file** beside the current path. Empty folders remain visible. Creating a text file opens the editor immediately. Keep the default .txt extension or use another supported text extension. Use the pencil or folder arrow on a file row to rename it or choose a destination and select **Move here**. Save or close affected drafts first.
+
+Send JSON to `POST /api/file-change` (64 KiB maximum). Use relative paths with forward slashes and an empty directory string for the root. Success returns the final relative path in `name` and invalidates the listing.
+
+| action | Other fields |
+| --- | --- |
+| `folder`, `text` | `directory` and a single-component `name` |
+| `rename` | `source`, its current `delete_version` from the listing and the new `name` |
+| `move` | `source`, its current `delete_version` and an existing destination `directory` |
+
+A changed source or occupied destination returns 409. Moving and renaming use a hard link on the same filesystem before removing the old path. If removal fails, `MOVE_INCOMPLETE` asks you to check both paths.
 
 ### Bulk operations
 

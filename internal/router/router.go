@@ -48,6 +48,7 @@ func SetupRouter(h *handler.UploadHandler, files *handler.FileHandler, clipboard
 		api.POST("/upload/cancel", h.UploadCancel)
 		api.GET("/files", files.ListFiles)
 		api.GET("/batch-download", downloads, archives, files.DownloadSelection)
+		api.POST("/file-change", files.ChangeFile)
 		api.POST("/batch-delete", files.DeleteSelection)
 		api.GET("/files/*filename", downloads, files.DownloadUpload)
 		api.PUT("/files/*filename", files.EditText)

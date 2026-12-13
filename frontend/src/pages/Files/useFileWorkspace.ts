@@ -23,7 +23,7 @@ export function useFileWorkspace() {
   const { drafts, discard } = useEditorDraft();
   const [tabs, setTabs] = useState(() => {
     const names = [...drafts.keys()];
-    return { names, active: names.at(-1) ?? null };
+    return { names, active: names.at(-1) ?? null, startEditing: false };
   });
   const [busy, setBusy] = useState(false);
   const [closing, setClosing] = useState<string | null>(null);
@@ -40,13 +40,20 @@ export function useFileWorkspace() {
     if (!target.origin || document.activeElement !== target.origin) tabButtons.current.get(target.name)?.focus();
   }, [tabs, closing]);
 
-  function select(name: string | null, origin?: HTMLElement) {
+  function select(name: string | null, origin?: HTMLElement, startEditing = false) {
     if (busy || navigation || closing !== null) return;
     if (name !== null && origin) origins.current.set(name, origin);
     pendingFocus.current = { name };
     setTabs(current => ({
       names: name !== null && !current.names.includes(name) ? [...current.names, name] : current.names,
-      active: name,
+      active: name, startEditing,
+    }));
+  }
+
+  function relocate(source: string, target: string) {
+    origins.current.delete(source);
+    setTabs(current => ({
+      ...current, names: [...new Set(current.names.map(name => name === source ? target : name))],
     }));
   }
 
@@ -58,7 +65,7 @@ export function useFileWorkspace() {
     pendingFocus.current = { name: active, origin: active === null ? origins.current.get(name) : undefined };
     origins.current.delete(name);
     setClosing(null);
-    setTabs({ names, active });
+    setTabs({ names, active, startEditing: false });
   }
 
   function requestClose(name: string) {
@@ -79,7 +86,7 @@ export function useFileWorkspace() {
   }
 
   return {
-    ...tabs, id, drafts, busy, setBusy, closing, navigation, tabButtons, select, close,
+    ...tabs, id, drafts, busy, setBusy, closing, navigation, tabButtons, select, close, relocate,
     requestClose, cancelClose, discardAndClose,
   };
 }

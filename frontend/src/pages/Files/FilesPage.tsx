@@ -11,7 +11,7 @@ import { ConfirmPanel } from '@/components/ConfirmActions';
 import { Select } from '@/components/ui/select';
 import { StatusMessage } from '@/components/StatusMessage';
 import { FilePreview } from '@/components/FilePreview';
-import { ArrowUp, ChevronDown, ChevronRight, Download, File, Folder, FolderTree, Upload } from 'lucide-react';
+import { ArrowUp, ChevronDown, ChevronRight, Download, File, Folder, FolderTree, FolderPlus, FilePlus, FolderInput, Pencil, Upload } from 'lucide-react';
 import { DeleteAction } from '@/components/DeleteButton';
 import { RefreshButton } from '@/components/RefreshButton';
 import { Timestamp } from '@/components/Timestamp';
@@ -19,6 +19,7 @@ import { PageHeader } from '@/layouts/PageHeader';
 import { useAutoRefresh } from '@/hooks/useAutoRefresh';
 import { DISK_REFRESH_INTERVAL_MS, FILE_SEARCH_DELAY_MS, FILES_REFRESH_INTERVAL_MS } from '@/config/files';
 import { FileSelectionBar } from './FileSelectionBar';
+import { FileChangeDialog, type ChangeTarget } from './FileChangeDialog';
 import { FileExplorer } from './FileExplorer';
 import { FileWorkspaceTabs } from './FileWorkspaceTabs';
 import { useFileWorkspace } from './useFileWorkspace';
@@ -111,7 +112,8 @@ export default function FilesPage() {
     setBulkConfirming(false);
     setBulkFailures([]);
   }, [selectionScope]);
-  const autoPaused = confirming !== null || deleting !== null || previewing !== null || selected.length > 0 || bulkDeleting;
+  const [change, setChange] = useState<ChangeTarget | null>(null);
+  const autoPaused = !!change || confirming !== null || deleting !== null || previewing !== null || selected.length > 0 || bulkDeleting;
   const mutationBusy = deleting !== null || bulkDeleting;
   const resultActionsDisabled = mutationBusy || staleResults;
   function clearSelection() {
@@ -222,6 +224,22 @@ export default function FilesPage() {
   const firstPage = Math.max(1, Math.min(currentPage - 3, totalPages - 6));
   const pages = Array.from({ length: Math.min(7, totalPages) }, (_, index) => firstPage + index);
   const diskPercent = Math.min(100, Math.max(0, disk?.disk_pct ?? 0));
+
+  function startChange(target: ChangeTarget) {
+    stopBackground();
+    clearSelection();
+    setConfirming(null);
+    setChange(target);
+  }
+
+  function finishChange(name: string) {
+    if (!change) return;
+    setChange(null);
+    if ('file' in change) workspace.relocate(change.file.name, name);
+    if (change.action === 'text') workspace.select(name, undefined, true);
+    setNotice(message('change.done.' + change.action, { name }));
+    refreshAfterEdit();
+  }
 
   function deletionFailure(result?: DeleteSelectionResult): Message {
     return result?.code && i18n.exists('errors.' + result.code)
@@ -334,7 +352,12 @@ export default function FilesPage() {
             </span>)}
           </nav>
           {directory && <Button type="button" variant="outline" disabled={mutationBusy} onClick={() => openDirectory(breadcrumbs.slice(0, -1).join('/'))}><ArrowUp aria-hidden="true" />{t('browser.up')}</Button>}
+          <div className="files-create">
+            <Button type="button" variant="outline" disabled={resultActionsDisabled} onClick={() => startChange({ action: 'folder', directory })}><FolderPlus />{t('change.folder')}</Button>
+            <Button type="button" variant="outline" disabled={resultActionsDisabled} onClick={() => startChange({ action: 'text', directory })}><FilePlus />{t('change.text')}</Button>
+          </div>
         </div>
+        {change && <FileChangeDialog target={change} onClose={() => setChange(null)} onSuccess={finishChange} />}
         <div className="files-toolbar">
           <input type="search" disabled={mutationBusy} aria-label={t("搜索文件名")} placeholder={t("搜索文件名…")} value={searchInput} onChange={event => changeSearch(event.target.value)} />
           <Select disabled={mutationBusy || searchDebouncing} aria-label={t("文件排序")} value={sort} onChange={event => { clearSelection(); setSort(event.target.value); setPage(1); setConfirming(null); }}>
@@ -384,6 +407,13 @@ export default function FilesPage() {
               <td role="cell">{file.folder ? <div className="files-action-controls"><Button asChild variant="outline"><a href={staleResults ? undefined : downloadSelectionUrl([file.name])} role={staleResults ? 'link' : undefined} aria-disabled={staleResults || undefined} download aria-label={t('folders.download', { name: file.name })}><Download aria-hidden="true" />{t('folders.zip')}</a></Button></div> : <div className="files-row-actions"><div className="files-action-controls">
                 <Button type="button" variant="outline" aria-label={t('preview.open', { name: file.name })} disabled={resultActionsDisabled} onClick={event => openPreview(file.name, event.currentTarget)}>{t('preview.button')}</Button>
                 <Button asChild variant="outline"><a href={staleResults ? undefined : downloadFileUrl(file.name)} role={staleResults ? 'link' : undefined} aria-disabled={staleResults || undefined} download aria-label={t('files.download', { name: file.name })}><Download aria-hidden="true" />{t("下载")}</a></Button>
+                {(['rename', 'move'] as const).map(action => {
+                  const label = t('change.' + action + 'File', { name: file.name });
+                  return <Button key={action} type="button" size="icon-sm" variant="outline" title={label} aria-label={label}
+                    disabled={resultActionsDisabled || !file.delete_version} onClick={() => startChange({ action, file })}>
+                    {action === 'rename' ? <Pencil /> : <FolderInput />}
+                  </Button>;
+                })}
                 <DeleteAction confirming={confirming?.name === file.name && !staleResults} disabled={resultActionsDisabled || !file.delete_version} busy={deleting === file.name} label={t('files.delete', { name: file.name })} confirmLabel={t('files.confirmDelete', { name: file.name })} onRequest={() => { stopBackground(); clearSelection(); setConfirming(file); }} onConfirm={() => { if (confirming?.name === file.name) void handleDelete([confirming]); }} onCancel={() => setConfirming(null)} />
               </div><div className="files-actions-sizing" aria-hidden="true">
                 <Button asChild variant="outline"><span>{t('preview.button')}</span></Button>
@@ -393,7 +423,7 @@ export default function FilesPage() {
               </div>
               </div>}</td>
             </tr>)}</tbody>
-          </table></div> : !staleResults && <div className="files-empty">{totalFiles === 0 ? <>{t("还没有上传文件，先去")}<Link to="/upload">{t("上传文件")}</Link>{t("吧。")}</> : <>{t("没有找到匹配的文件。")}<Button type="button" onClick={clearSearch}>{t("清除搜索")}</Button></>}</div>}
+          </table></div> : !staleResults && <div className="files-empty">{!searching && directory ? t('change.empty') : totalFiles === 0 ? <>{t("还没有上传文件，先去")}<Link to="/upload">{t("上传文件")}</Link>{t("吧。")}</> : <>{t("没有找到匹配的文件。")}<Button type="button" onClick={clearSearch}>{t("清除搜索")}</Button></>}</div>}
           {totalPages > 1 && <nav className="files-pagination" aria-label={t("文件列表分页")}>
             <Button type="button" disabled={resultActionsDisabled || currentPage === 1} onClick={() => { clearSelection(); setPage(currentPage - 1); setConfirming(null); }}>{t("上一页")}</Button>
             {pages.map(number => <Button type="button" disabled={resultActionsDisabled} variant={number === currentPage ? "default" : "outline"} key={number} aria-label={t('files.page', { number })} aria-current={number === currentPage ? 'page' : undefined} onClick={() => { clearSelection(); setPage(number); setConfirming(null); }}>{number}</Button>)}
@@ -404,7 +434,7 @@ export default function FilesPage() {
         </div>
         {workspace.names.map((name, index) => <div key={name} className="workspace-view" id={workspace.id + '-panel-' + (index + 1)}
           role="tabpanel" aria-labelledby={workspace.id + '-tab-' + (index + 1)} hidden={name !== previewing} inert={workspaceConfirming}>
-          {name === previewing && <FilePreview inline name={name} onClose={() => workspace.close(name)} onSaved={refreshAfterEdit} onBusyChange={workspace.setBusy} />}
+          {name === previewing && <FilePreview inline name={name} startEditing={workspace.startEditing} onClose={() => workspace.close(name)} onSaved={refreshAfterEdit} onBusyChange={workspace.setBusy} />}
         </div>)}
           </div>
         </div>

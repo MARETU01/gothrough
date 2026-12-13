@@ -1,0 +1,17 @@
+.file-change { margin: auto; width: min(420px, calc(100vw - 32px)); max-height: 90dvh; overflow: auto; border: 1px solid #cce7e3; border-radius: 16px; padding: clamp(16px, 4vw, 24px); background: white; color: #345650; box-shadow: 0 16px 56px #123b3533; }
+.file-change::backdrop { background: #103e3959; }
+.file-change form, .file-change label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; font-size: 14px; overflow-wrap: anywhere; }
+.file-change h2 { font-size: 19px; color: #00695c; margin: 0; }
+.file-change p { margin: 0; color: #546e6a; }
+.file-change label { gap: 6px; }
+.file-change input { min-width: 0; border: 1px solid #a7d8d2; padding: 10px 12px; border-radius: 10px; font-size: 16px; }
+.file-change input:focus { outline: 2px solid #00796b; outline-offset: 2px; }
+.file-destinations { display: flex; flex-direction: column; max-height: 40dvh; overflow: auto; padding: 5px; border: 1px solid #d1e8e4; border-radius: 10px; }
+.file-destinations [data-slot='button'] { flex-shrink: 0; height: auto; min-height: 44px; white-space: normal; text-align: left; justify-content: flex-start; }
+.file-destinations p { padding: 10px; }
+.files-create { display: flex; flex-wrap: wrap; gap: 8px; }
+.file-change .app-dialog-actions { margin-top: 4px; flex-wrap: wrap; }
+@container files-list (max-width: 870px) {
+  .files-create [data-slot="button"] { min-height: 44px; }
+  .files-action-controls [data-size="icon-sm"] { min-width: 44px; }
+}
