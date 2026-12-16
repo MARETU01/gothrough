@@ -6,6 +6,8 @@ English | [简体中文](LOGGING.zh-CN.md)
 
 The backend writes text logs to standard output by default, with optional JSON formatting and rotating files.
 
+At startup, the console displays a GoThrough ASCII banner once before the first log record when `logging.format` is `text` and `logging.level` is `info` or `debug`. JSON output and rotating log files omit the banner.
+
 ## Configuration
 
 ```yaml

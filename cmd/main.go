@@ -59,6 +59,7 @@ func run() (runErr error) {
 		return err
 	}
 	slog.SetDefault(logger)
+	printStartupBanner(os.Stdout, settings.Logging)
 	slog.Info("配置已加载", "event", "config.loaded", "source", settings.Source)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()

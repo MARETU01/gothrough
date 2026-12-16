@@ -71,6 +71,26 @@ func preserveLogger(t *testing.T) {
 	})
 }
 
+func TestStartupBanner(t *testing.T) {
+	for _, tc := range []struct {
+		format, level string
+		visible       bool
+	}{
+		{"text", "info", true},
+		{"text", "debug", true},
+		{"text", "warn", false},
+		{"text", "error", false},
+		{"json", "info", false},
+		{"json", "debug", false},
+	} {
+		var console strings.Builder
+		printStartupBanner(&console, config.LoggingSettings{Format: tc.format, Level: tc.level})
+		if (console.Len() > 0) != tc.visible {
+			t.Errorf("%s/%s: want banner visible=%t, got %q", tc.format, tc.level, tc.visible, console.String())
+		}
+	}
+}
+
 func TestServerShutdownLogsAndSessionCleanup(t *testing.T) {
 	preserveLogger(t)
 	dir := t.TempDir()
