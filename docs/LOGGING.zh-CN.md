@@ -6,6 +6,8 @@
 
 后端默认向标准输出写入文本日志，可配置 JSON 格式及滚动文件。
 
+当 `logging.format` 为 `text` 且 `logging.level` 为 `info` 或 `debug` 时，控制台会在启动时的第一条日志前显示一次 GoThrough 字符画。JSON 输出和滚动日志文件中均不包含字符画。
+
 ## 配置
 
 ```yaml
