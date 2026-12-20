@@ -8,16 +8,14 @@
 
 ## 环境要求
 
-- Go：版本要求见 [go.mod](../go.mod)。
-- Node.js 26.14.0 和 npm 12.2.3，版本分别记录在 [`.nvmrc`](../.nvmrc) 和 [`frontend/package.json`](../frontend/package.json)。
-- GNU Make 和 POSIX shell；Windows 使用 Git Bash。
+- [`mise.toml`](../mise.toml) 固定本地开发使用的 Go 1.27.5、Node.js 26.15.1 和 pnpm 12.30.1。Go 最低版本要求见 [`go.mod`](../go.mod)。
+- GNU Make 和 POSIX shell。Windows 使用 Git Bash。
 
-使用 nvm 配置前端工具时，按以下顺序执行。若已安装该版本的 Node.js，可直接从 `nvm use` 开始。
+激活 mise 或将其 shims 目录加入 PATH 后，在项目根目录安装工具和项目依赖。
 
 ```sh
-nvm install 26.14.0
-nvm use 26.14.0
-npm install --global npm@12.2.3
+mise install
+make install
 ```
 
 这些工具用于开发和构建，部署机器无需安装。前后端分开启动及 Vite 代理配置见[前端开发](../frontend/README.zh-CN.md#本地开发与检查)。
@@ -53,7 +51,7 @@ make build
 
 `make clean` 应单独运行，不要与构建或测试并行执行。清理自定义输出时，传入构建时使用的相同 `OUTPUT` 或 `OUT_DIR`。
 
-通过 `GO`、`NPM` 可指定工具命令。交叉编译使用标准 Go 环境变量，输出扩展名随目标平台选择：
+通过 `GO`、`PNPM` 可指定工具命令。交叉编译使用标准 Go 环境变量，输出扩展名随目标平台选择。
 
 ```sh
 GOOS=linux GOARCH=amd64 make build
@@ -61,7 +59,7 @@ GOOS=linux GOARCH=amd64 make build
 
 ## 依赖与嵌入资源
 
-构建会自动安装所需依赖。切换 Node.js/npm 版本或依赖异常时，执行 `make -B install` 强制重装；不要与其他构建任务同时运行。
+安装标记缺失或依赖清单、锁文件、pnpm 设置、mise 配置变更时，构建会自动执行 `pnpm -C frontend install --frozen-lockfile`。需要重新执行安装时，单独运行 `make -B install`。从 npm 迁移时，首次安装前先将旧的 `frontend/node_modules` 移出项目。
 
 普通 `go run ./cmd`、`go test ./...`、`go build ./...` 不需要前端产物。手动执行带 `-tags embedweb,nomsgpack` 的 Go 命令前，先运行 `make build` 生成资源；修改前端后需重新构建。
 
@@ -91,14 +89,14 @@ make test-race
 | Verify Docker image | Ubuntu，仅 PR、标签和手动运行 | amd64 容器页面、分块上传、下载一致性及重启持久化 |
 | Publish versioned Docker image | Ubuntu，仅版本标签且检查通过 | 发布 amd64/arm64 镜像 |
 
-CI 和发布流程分别从 `go.mod`、`.nvmrc` 和 `frontend/package.json` 读取 Go、Node.js 和 npm 的版本。npm 根据 lockfile 安装前端依赖。Windows 无 C 工具链时，可在本地完成其他检查并查看 CI 的 Linux race 结果。镜像凭据、标签规则和发布步骤集中在 [Docker 部署](DOCKER.zh-CN.md#github-自动构建与发布)。
+CI 和发布流程分别从 `go.mod`、`mise.toml` 和 [`frontend/package.json`](../frontend/package.json) 读取 Go、Node.js 和 pnpm 的版本，缓存 pnpm 的包存储目录，并按 [`frontend/pnpm-lock.yaml`](../frontend/pnpm-lock.yaml) 冻结安装依赖。Windows 无 C 工具链时，可在本地完成其他检查并查看 CI 的 Linux race 结果。镜像凭据、标签规则和发布步骤集中在 [Docker 部署](DOCKER.zh-CN.md#github-自动构建与发布)。
 
 ### 按需检查
 
 资源紧张时可降低前端测试并发：
 
 ```sh
-npm --prefix frontend test -- --maxWorkers=2
+pnpm -C frontend test --maxWorkers=2
 ```
 
 测量未变化的列表快照获取和并发响应编码：

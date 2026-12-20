@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := build
 
 GO ?= go
-NPM ?= npm
+PNPM ?= pnpm
 OUT_DIR ?= release
 
 # Use Git Bash/POSIX sh for every recipe, including Windows builds.
@@ -14,8 +14,8 @@ EXE := .exe
 endif
 OUTPUT ?= $(OUT_DIR)/gothrough$(EXE)
 EMBEDDED_TAGS := embedweb,nomsgpack
-DEPS_STAMP := frontend/node_modules/.gothrough-deps-installed
-DEPS_INPUTS := frontend/package.json frontend/package-lock.json $(wildcard frontend/.npmrc .npmrc)
+DEPS_STAMP := frontend/node_modules/.gothrough-pnpm-installed
+DEPS_INPUTS := frontend/package.json frontend/pnpm-lock.yaml frontend/pnpm-workspace.yaml mise.toml
 
 .PHONY: build install test test-race clean help
 
@@ -30,16 +30,17 @@ build: internal/webassets/dist/index.html
 install: $(DEPS_STAMP)
 	$(GO) mod download
 
-# npm ci removes node_modules, so keep the stamp inside it: deleting dependencies
-# automatically invalidates this cache. Failed installs never create the stamp.
+# Keep the stamp with the installed packages. Invalidate it before a forced
+# reinstall so a failed attempt cannot leave a stale success marker.
 $(DEPS_STAMP): $(DEPS_INPUTS)
-	$(NPM) --prefix frontend ci
+	rm -f -- "$@"
+	$(PNPM) -C frontend install --frozen-lockfile
 	touch "$@"
 
 # install is phony, so rebuild assets on every invocation and share the result
 # between build, test and test-race in the same make invocation.
 internal/webassets/dist/index.html: install
-	$(NPM) --prefix frontend run build
+	$(PNPM) -C frontend run build
 	# Refresh only the generated copy, so obsolete hashed assets are not embedded.
 	test -f frontend/dist/index.html
 	test "$$(cd internal/webassets && pwd -P)" = "$$(pwd -P)/internal/webassets"
@@ -49,8 +50,8 @@ internal/webassets/dist/index.html: install
 	cp -R frontend/dist/. internal/webassets/dist/
 
 test: internal/webassets/dist/index.html
-	$(NPM) --prefix frontend run lint
-	$(NPM) --prefix frontend test
+	$(PNPM) -C frontend run lint
+	$(PNPM) -C frontend test
 	$(GO) test ./...
 	$(GO) vet ./...
 	$(GO) test -tags $(EMBEDDED_TAGS) ./...

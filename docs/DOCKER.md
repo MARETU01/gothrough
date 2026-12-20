@@ -112,7 +112,7 @@ If the public UDP port differs from the container port, set `server.http3.advert
 
 ## Build the Image
 
-The frontend build uses Node.js 26.14.0 and npm 12.2.3. The Node.js version is set in the [Dockerfile](../Dockerfile), and the build installs the npm version declared in [`frontend/package.json`](../frontend/package.json).
+The [Dockerfile](../Dockerfile) uses Node.js 26.15.1 and bootstraps pnpm 12.30.1 from the `packageManager` field in [`frontend/package.json`](../frontend/package.json). The build installs dependencies with `pnpm install --frozen-lockfile` and caches the pnpm store with BuildKit.
 
 Build with BuildKit. The host needs neither Go nor Node.js, and no prior `make` invocation is required:
 

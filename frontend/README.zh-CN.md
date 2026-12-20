@@ -11,20 +11,20 @@ React + TypeScript + Vite 前端，包含上传、文件列表和共享剪贴板
 环境要求见[构建说明](../docs/DEVELOPMENT.zh-CN.md#环境要求)。先在项目根目录运行 `go run ./cmd`，再在 `frontend` 目录执行：
 
 ```sh
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm run dev
 ```
 
-直接依赖使用固定版本。更新依赖时，同步更新 `package.json` 和 `package-lock.json`。
+[`pnpm-workspace.yaml`](pnpm-workspace.yaml) 将直接依赖保存为固定版本。更新依赖时，同步更新 `package.json` 和 `pnpm-lock.yaml`。
 
 API 服务使用 Ky，并关闭客户端的自动重试。分块上传通过 Ky 调用 XMLHttpRequest，使普通 HTTP 连接也能报告进度和取消上传。上传服务和引擎负责重试，并用原会话确认完成结果。
 
 Vite 默认将 `/api` 代理到 `http://127.0.0.1:9815`；修改目标地址见[开发代理配置](../docs/CONFIGURATION.zh-CN.md#前端开发代理)。默认发布方式由 Go 嵌入前端，无需额外配置代理；前后端分开部署时，需配置 `/api` 反向代理和页面路由回退。
 
 ```sh
-npm test
-npm run build
-npm run lint
+pnpm test
+pnpm run build
+pnpm run lint
 ```
 
 测试使用 Vitest 的 `vmThreads` 工作池、jsdom 和 React Testing Library。完整项目检查及 CI 范围见[构建与检查](../docs/DEVELOPMENT.zh-CN.md#检查与持续集成)。
@@ -61,11 +61,11 @@ npm run lint
 
 ## 浏览器流程测试
 
-安装 npm 依赖后，在 `frontend` 目录执行：
+安装前端依赖后，在 `frontend` 目录安装浏览器并运行测试。
 
 ```sh
-npm exec -- playwright install chromium webkit
-npm run test:e2e
+pnpm exec playwright install chromium webkit
+pnpm run test:e2e
 ```
 
 Playwright 启动独立的 Go API（19815 端口）和 Vite（5183 端口），这两个端口不能已被占用。测试编译可执行文件，并在忽略的 `.e2e-runtime/` 下生成独立配置和数据，不读取本地部署配置，也不继承 `GOTHROUGH_*` 覆盖设置。测试输出和失败追踪放在忽略的 `test-results/`。删除这些生成目录前应先停止测试进程。

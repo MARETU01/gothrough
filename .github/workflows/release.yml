@@ -57,15 +57,16 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install project npm version
-        run: npm install --global "$(node -p 'require("./frontend/package.json").packageManager')"
+          node-version-file: mise.toml
+      - uses: pnpm/setup@v3
+        with:
+          working-directory: frontend
+          cache: true
+          install: false
       - name: Install dependencies
         run: make install
       - name: Lint frontend
-        run: npm --prefix frontend run lint
+        run: pnpm -C frontend run lint
       - name: Build and test with CGO disabled
         run: make -j2 build test
       - name: Archive shared frontend assets

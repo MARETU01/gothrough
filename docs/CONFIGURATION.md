@@ -174,7 +174,7 @@ Images are converted to PNG without source metadata, including JPEG EXIF orienta
 The Vite development proxy is independent of backend configuration. If the backend moves to port 9000, start the frontend with:
 
 ```sh
-GOTHROUGH_DEV_API_TARGET=http://127.0.0.1:9000 npm --prefix frontend run dev
+GOTHROUGH_DEV_API_TARGET=http://127.0.0.1:9000 pnpm -C frontend run dev
 ```
 
 You can also put this variable in `frontend/.env.local`; restart Vite afterward. The embedded frontend uses same-origin `/api` requests and needs no additional proxy configuration. Certificates and backend environment variables are not sent to the browser.

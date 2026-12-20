@@ -13,7 +13,7 @@ export default defineConfig({
   ],
   webServer: [
     { command: 'node e2e/server.mjs', url: 'http://127.0.0.1:19815/api/auth/status', timeout: 120_000, reuseExistingServer: false },
-    { command: 'npm run dev -- --host 127.0.0.1 --port 5183 --strictPort', url: 'http://127.0.0.1:5183',
+    { command: 'pnpm run dev --host 127.0.0.1 --port 5183 --strictPort', url: 'http://127.0.0.1:5183',
       env: { GOTHROUGH_DEV_API_TARGET: 'http://127.0.0.1:19815' }, reuseExistingServer: false },
   ],
 });

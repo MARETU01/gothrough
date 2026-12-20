@@ -11,20 +11,20 @@ React, TypeScript, and Vite frontend with upload, file list, and shared clipboar
 See the [build requirements](../docs/DEVELOPMENT.md#requirements). Start `go run ./cmd` from the project root, then run these commands from `frontend`:
 
 ```sh
-npm ci
-npm run dev
+pnpm install --frozen-lockfile
+pnpm run dev
 ```
 
-Direct dependencies are saved as exact versions. When updating dependencies, update both `package.json` and `package-lock.json`.
+[`pnpm-workspace.yaml`](pnpm-workspace.yaml) configures exact versions for direct dependencies. When updating dependencies, update both `package.json` and `pnpm-lock.yaml`.
 
 API services use Ky with automatic retries disabled. Chunk uploads use an XMLHttpRequest transport through Ky so progress and cancellation work on ordinary HTTP connections. The upload service and engine manage retries and confirm completion against the existing session.
 
 Vite proxies `/api` to `http://127.0.0.1:9815` by default; see the [development proxy configuration](../docs/CONFIGURATION.md#frontend-development-proxy) to change it. The default release embeds the frontend in Go and needs no additional proxy. Separate frontend deployments require an `/api` reverse proxy and page route fallback.
 
 ```sh
-npm test
-npm run build
-npm run lint
+pnpm test
+pnpm run build
+pnpm run lint
 ```
 
 Tests use Vitest with the `vmThreads` pool, jsdom, and React Testing Library. See [checks and CI](../docs/DEVELOPMENT.md#checks-and-continuous-integration) for project-wide validation.
@@ -61,11 +61,11 @@ The Files page has a collapsible Explorer and a tab area for the file list and p
 
 ## Browser workflow tests
 
-After installing npm dependencies, run:
+After installing frontend dependencies, install the browsers and run the tests.
 
 ```sh
-npm exec -- playwright install chromium webkit
-npm run test:e2e
+pnpm exec playwright install chromium webkit
+pnpm run test:e2e
 ```
 
 Run these commands in `frontend`. Playwright starts an isolated Go API on port 19815 and Vite on 5183; neither port may already be in use. It builds a test executable and writes disposable configuration and data under ignored `.e2e-runtime/`, without loading local deployment configuration or inheriting `GOTHROUGH_*` overrides. Test output and failure traces go to ignored `test-results/`. Stop test processes before removing these generated directories.

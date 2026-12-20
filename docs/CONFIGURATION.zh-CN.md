@@ -174,7 +174,7 @@ clipboard:
 Vite 开发代理独立于后端配置。如果后端改到 9000 端口，可启动：
 
 ```sh
-GOTHROUGH_DEV_API_TARGET=http://127.0.0.1:9000 npm --prefix frontend run dev
+GOTHROUGH_DEV_API_TARGET=http://127.0.0.1:9000 pnpm -C frontend run dev
 ```
 
 该变量也可写入 `frontend/.env.local`（需重启 Vite）。嵌入版前端使用同源 `/api`，不需要额外配置代理；证书和后端环境变量不会发送到浏览器。
