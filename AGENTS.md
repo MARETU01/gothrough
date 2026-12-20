@@ -10,7 +10,7 @@ Use this file for repository development constraints. Read the relevant guide an
 
 | Subject | Authority |
 | --- | --- |
-| Build commands, tool versions, and dependencies | [Makefile](Makefile), [go.mod](go.mod), [frontend manifest](frontend/package.json), [lockfile](frontend/package-lock.json), [.nvmrc](.nvmrc) |
+| Build commands, tool versions, and dependencies | [Makefile](Makefile), [mise.toml](mise.toml), [go.mod](go.mod), [frontend manifest](frontend/package.json), [lockfile](frontend/pnpm-lock.yaml), [pnpm settings](frontend/pnpm-workspace.yaml) |
 | Startup, service assembly, and shutdown | [cmd/main.go](cmd/main.go), [storage initialization](internal/app/storage.go) |
 | Configuration keys, defaults, and validation | [internal/config/](internal/config/), [configuration template](config/config.yaml) |
 | HTTP routes, requests, and responses | [route registration](internal/router/router.go), [handlers](internal/handler/), [wire models](internal/model/types.go) |
@@ -29,7 +29,7 @@ Commands run from the repository root unless stated otherwise. See the [build an
 | Backend and HTTP API | [Architecture](docs/ARCHITECTURE.md), [transfer and API guide](docs/TRANSFER.md) | Go tests for affected packages, `go vet ./...`; verify frontend callers when interfaces change |
 | Configuration, startup, and paths | [Configuration](docs/CONFIGURATION.md), `internal/config/`, `internal/app/` | Configuration, storage initialization, and startup tests; check defaults and path resolution |
 | Uploads, completion confirmation, cancellation, and cleanup | [Transfer and API guide](docs/TRANSFER.md), upload services, and frontend transfer engine | Relevant service, handler, transfer engine, and queue tests; add race checks for concurrency changes |
-| Frontend features and styles | [Frontend guide](frontend/README.md), related pages and shared components | `npm --prefix frontend run lint`, relevant frontend tests, `npm --prefix frontend run build`; check different screen sizes for layout changes |
+| Frontend features and styles | [Frontend guide](frontend/README.md), related pages and shared components | `pnpm -C frontend run lint`, relevant frontend tests, `pnpm -C frontend run build`, and different screen sizes for layout changes |
 | Logging | [Logging and troubleshooting](docs/LOGGING.md), `internal/logging/` | Logging tests; check fields, redaction, and error responses |
 | Packaging, Docker, and releases | [Build guide](docs/DEVELOPMENT.md), [Docker guide](docs/DOCKER.md) | Relevant build and workflow checks; verify container operation and data persistence for image changes |
 | Documentation only | Referenced source files and corresponding English and Chinese documents | Verify links, commands, and facts; run `git diff --check` |
@@ -38,9 +38,9 @@ Run checks appropriate to the change and avoid unrelated repetition. New tests s
 
 ## Environment, development, and generated files
 
-- Use the tool versions specified in repository files. The frontend uses npm and its existing lockfile; install with `npm --prefix frontend ci`. Do not change package managers, upgrade dependencies, or rewrite lockfiles without a reason.
+- Use `mise install` for the pinned Go, Node.js, and pnpm versions. Keep pnpm in sync with `frontend/package.json` and Node.js with `Dockerfile`. Install with `pnpm -C frontend install --frozen-lockfile`. Do not change package managers, upgrade dependencies, or rewrite lockfiles without a reason.
 - `make install` prepares Go and frontend dependencies. Makefile recipes use a POSIX shell; run them in Git Bash on Windows. Substitute `mingw32-make` if that is the installed command name.
-- For local development, run `go run ./cmd` and `npm --prefix frontend run dev` separately. Vite proxies `/api` to `http://127.0.0.1:9815` by default; use `GOTHROUGH_DEV_API_TARGET` for a custom target.
+- For local development, run `go run ./cmd` and `pnpm -C frontend run dev` separately. Vite proxies `/api` to `http://127.0.0.1:9815` by default. Use `GOTHROUGH_DEV_API_TARGET` for a custom target.
 - `make build` builds the frontend, refreshes embedded assets, and produces the executable under `release/`. A frontend build alone does not update an existing executable; plain `go run ./cmd` does not embed the SPA.
 - `frontend/dist/`, `internal/webassets/dist/`, and `release/` contain generated assets or local runtime files. Do not edit or commit their contents manually. Keep `node_modules/`, uploaded data, clipboard contents, logs, and local certificates out of commits.
 - `config/config.yaml` is the tracked template; `release/config/config.yaml` is local runtime configuration. When changing project defaults, update the template, defaults, validation, and documentation without overwriting existing local configuration.

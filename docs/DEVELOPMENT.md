@@ -8,16 +8,14 @@ Run commands from the project root. On Windows, use Git Bash and replace `make` 
 
 ## Requirements
 
-- Go: see [go.mod](../go.mod) for the required version.
-- Node.js 26.14.0 and npm 12.2.3, specified in [`.nvmrc`](../.nvmrc) and [`frontend/package.json`](../frontend/package.json).
-- GNU Make and a POSIX shell; use Git Bash on Windows.
+- [`mise.toml`](../mise.toml) pins Go 1.27.5, Node.js 26.15.1, and pnpm 12.30.1 for local development. [`go.mod`](../go.mod) sets the minimum Go version.
+- GNU Make and a POSIX shell. Use Git Bash on Windows.
 
-To set up the frontend tools with nvm, run the following commands. Install Node.js first if this version is missing.
+With mise activated or its shims on your PATH, install the tools and project dependencies from the repository root.
 
 ```sh
-nvm install 26.14.0
-nvm use 26.14.0
-npm install --global npm@12.2.3
+mise install
+make install
 ```
 
 These tools are needed for development and builds, but not on the deployment machine. See [frontend development](../frontend/README.md#development-and-checks) for running the backend and frontend separately and configuring Vite's proxy.
@@ -53,7 +51,7 @@ Builds precompress JS/CSS files of at least 1 KiB when gzip saves space. The emb
 
 Run `make clean` separately from builds and tests. To clean a custom output, pass the same `OUTPUT` or `OUT_DIR` used when building.
 
-Override tool commands with `GO` and `NPM`. Cross-compilation uses standard Go environment variables; the output extension follows the target platform:
+Override tool commands with `GO` and `PNPM`. Cross-compilation uses standard Go environment variables. The output extension follows the target platform.
 
 ```sh
 GOOS=linux GOARCH=amd64 make build
@@ -61,7 +59,7 @@ GOOS=linux GOARCH=amd64 make build
 
 ## Dependencies and Embedded Assets
 
-Builds install dependencies automatically. Run `make -B install` after changing Node.js/npm versions or if dependencies are damaged. Do not force installation alongside other builds.
+Builds run `pnpm -C frontend install --frozen-lockfile` when the dependency stamp is missing or the manifest, lockfile, pnpm settings, or mise configuration changes. Run `make -B install` to repeat the install separately from other builds. When switching from npm, move the old `frontend/node_modules` out of the project before the first install.
 
 Ordinary `go run ./cmd`, `go test ./...`, and `go build ./...` need no frontend output. Before manually running Go commands with `-tags embedweb,nomsgpack`, run `make build` to generate assets. Rebuild after frontend changes.
 
@@ -91,14 +89,14 @@ The workflow in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml) runs o
 | Verify Docker image | Ubuntu, PRs, tags, and manual runs only | amd64 container pages, chunked uploads, download integrity, and restart persistence |
 | Publish versioned Docker image | Ubuntu, version tags after checks pass | Publish amd64/arm64 images |
 
-CI and release workflows read the Go version from `go.mod`, the Node.js version from `.nvmrc`, and the npm version from `frontend/package.json`. npm installs frontend dependencies from the lockfile. On Windows without a C toolchain, run the other checks locally and inspect Linux race results in CI. Image credentials, tag rules, and release steps are documented in [Docker deployment](DOCKER.md#automated-builds-and-publishing-on-github).
+CI and release workflows read the Go version from `go.mod`, Node.js from `mise.toml`, and pnpm from [`frontend/package.json`](../frontend/package.json). They cache the pnpm store and use [`frontend/pnpm-lock.yaml`](../frontend/pnpm-lock.yaml) for frozen installs. On Windows without a C toolchain, run the other checks locally and inspect Linux race results in CI. Image credentials, tag rules, and release steps are documented in [Docker deployment](DOCKER.md#automated-builds-and-publishing-on-github).
 
 ### Targeted checks
 
 For resource-limited machines, reduce frontend test concurrency:
 
 ```sh
-npm --prefix frontend test -- --maxWorkers=2
+pnpm -C frontend test --maxWorkers=2
 ```
 
 Measure unchanged listing snapshots and concurrent response encoding:

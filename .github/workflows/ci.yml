@@ -68,11 +68,12 @@ jobs:
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install project npm version
-        run: npm install --global "$(node -p 'require("./frontend/package.json").packageManager')"
+          node-version-file: mise.toml
+      - uses: pnpm/setup@v3
+        with:
+          working-directory: frontend
+          cache: true
+          install: false
       - name: Build executable and test embedded assets
         run: make build test
       - name: Run race detector with embedded assets
@@ -91,14 +92,14 @@ jobs:
           go-version-file: go.mod
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
-      - name: Install project npm version
-        run: npm install --global "$(node -p 'require("./frontend/package.json").packageManager')"
-      - run: npm --prefix frontend ci
-      - run: npm --prefix frontend exec -- playwright install --with-deps --only-shell chromium webkit
-      - run: npm --prefix frontend run test:e2e
+          node-version-file: mise.toml
+      - uses: pnpm/setup@v3
+        with:
+          working-directory: frontend
+          cache: true
+          require-lockfile: true
+      - run: pnpm -C frontend exec playwright install --with-deps --only-shell chromium webkit
+      - run: pnpm -C frontend run test:e2e
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
