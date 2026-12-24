@@ -11,8 +11,14 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
-// 注册所有路由
-func SetupRouter(h *handler.UploadHandler, files *handler.FileHandler, clipboard *handler.ClipboardHandler, logSettings config.LoggingSettings, authSettings ...config.AuthSettings) *gin.Engine {
+// Router shares authentication state across the HTTP listeners.
+type Router struct {
+	*gin.Engine
+	auth *accessAuth
+}
+
+// SetupRouter registers the API and web routes.
+func SetupRouter(h *handler.UploadHandler, files *handler.FileHandler, clipboard *handler.ClipboardHandler, logSettings config.LoggingSettings, authSettings ...config.AuthSettings) *Router {
 	gin.SetMode(gin.ReleaseMode)
 	r := gin.New()
 	r.Use(logging.HTTP(slog.Default(), logSettings), logging.Recovery())
@@ -67,5 +73,5 @@ func SetupRouter(h *handler.UploadHandler, files *handler.FileHandler, clipboard
 	clipboardAPI.DELETE("/:id", clipboard.Delete)
 
 	setupWeb(r)
-	return r
+	return &Router{Engine: r, auth: auth}
 }

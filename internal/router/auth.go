@@ -24,6 +24,7 @@ const sessionLifetime = 12 * time.Hour
 
 // Allow logout and reauthentication through the maximum idle-upload lifetime.
 const uploadOwnerLifetime = 37 * time.Hour
+const maxAccessSessions = 4096
 const maxBrowserOwners = 8192
 const maxLoginSources = 4096
 const loginSourceLifetime = 2 * time.Minute
@@ -48,13 +49,14 @@ type accessSession struct {
 // Sessions are private to this process. Restarting or changing the password
 // revokes them all; logout revokes the individual token immediately.
 type accessAuth struct {
-	enabled  bool
-	password [32]byte
-	mu       sync.Mutex
-	sessions map[string]accessSession
-	owners   map[string]*browserOwner
-	sources  map[string]loginBucket
-	logins   chan struct{}
+	enabled   bool
+	password  [32]byte
+	mu        sync.RWMutex // sessions and their upload owners change together
+	sessions  map[string]accessSession
+	owners    map[string]*browserOwner
+	limiterMu sync.Mutex
+	sources   map[string]loginBucket
+	logins    chan struct{}
 }
 
 func newAccessAuth(password string) *accessAuth {
@@ -70,22 +72,12 @@ func (a *accessAuth) allowLogin(source string, now time.Time) bool {
 	} else {
 		source = "unknown"
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	a.limiterMu.Lock()
+	defer a.limiterMu.Unlock()
 	bucket, exists := a.sources[source]
 	if !exists {
 		if len(a.sources) >= maxLoginSources {
-			oldestKey := ""
-			var oldest time.Time
-			for key, candidate := range a.sources {
-				if now.Sub(candidate.refilled) >= loginSourceLifetime {
-					delete(a.sources, key)
-					continue
-				}
-				if oldestKey == "" || candidate.refilled.Before(oldest) {
-					oldestKey, oldest = key, candidate.refilled
-				}
-			}
+			oldestKey := a.expireSourcesLocked(now)
 			if len(a.sources) >= maxLoginSources {
 				delete(a.sources, oldestKey)
 			}
@@ -102,19 +94,61 @@ func (a *accessAuth) allowLogin(source string, now time.Time) bool {
 	return allowed
 }
 
+// ExpireAuth reclaims idle records on the application's cleanup tick.
+func (r *Router) ExpireAuth(now time.Time) {
+	a := r.auth
+	if !a.enabled {
+		return
+	}
+	a.mu.Lock()
+	a.expireSessionsLocked(now)
+	a.mu.Unlock()
+
+	a.limiterMu.Lock()
+	a.expireSourcesLocked(now)
+	a.limiterMu.Unlock()
+}
+
+// Return the oldest remaining source in case admission still needs a slot.
+func (a *accessAuth) expireSourcesLocked(now time.Time) string {
+	oldestKey := ""
+	var oldest time.Time
+	for key, candidate := range a.sources {
+		if now.Sub(candidate.refilled) >= loginSourceLifetime {
+			delete(a.sources, key)
+			continue
+		}
+		if oldestKey == "" || candidate.refilled.Before(oldest) {
+			oldestKey, oldest = key, candidate.refilled
+		}
+	}
+	return oldestKey
+}
+
+// expireSessionsLocked also runs on demand when a login needs a free slot.
+// Access expiry must leave the longer-lived upload owner available for re-login.
+func (a *accessAuth) expireSessionsLocked(now time.Time) {
+	for key, session := range a.sessions {
+		if !now.Before(session.expires) {
+			delete(a.sessions, key)
+		}
+	}
+	for key, owner := range a.owners {
+		if !now.Before(owner.expires) {
+			delete(a.owners, key)
+		}
+	}
+}
+
 func (a *accessAuth) session(c *gin.Context) (accessSession, bool) {
 	token, err := c.Cookie(accessCookie)
 	if err != nil {
 		return accessSession{}, false
 	}
-	a.mu.Lock()
-	defer a.mu.Unlock()
+	a.mu.RLock()
+	defer a.mu.RUnlock()
 	session, ok := a.sessions[token]
-	if ok && !time.Now().Before(session.expires) {
-		delete(a.sessions, token)
-		return accessSession{}, false
-	}
-	return session, ok
+	return session, ok && time.Now().Before(session.expires)
 }
 
 func (a *accessAuth) status(c *gin.Context) {
@@ -154,14 +188,26 @@ func (a *accessAuth) sameOrigin(c *gin.Context) {
 	}
 }
 
+// An expired access cookie cannot identify an owner between cleanup ticks.
+// The separate owner cookie remains valid across ordinary access expiry.
+func (a *accessAuth) ownerLocked(token, ownerID string, now time.Time) *browserOwner {
+	owner := a.owners[ownerID]
+	if session, ok := a.sessions[token]; ok && now.Before(session.expires) {
+		owner = session.owner
+	}
+	if owner != nil && !now.Before(owner.expires) {
+		return nil
+	}
+	return owner
+}
+
 func (a *accessAuth) login(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	if !a.enabled {
 		a.status(c)
 		return
 	}
-	now := time.Now()
-	if !a.allowLogin(c.ClientIP(), now) {
+	if !a.allowLogin(c.ClientIP(), time.Now()) {
 		c.Header("Retry-After", "3")
 		c.JSON(http.StatusTooManyRequests, gin.H{"code": "AUTH_RATE_LIMITED", "error": "尝试过于频繁，请稍后再试"})
 		return
@@ -201,27 +247,20 @@ func (a *accessAuth) login(c *gin.Context) {
 	ownerID, _ := c.Cookie(uploadOwnerCookie)
 	previousToken, _ := c.Cookie(accessCookie)
 	a.mu.Lock()
-	for key, session := range a.sessions {
-		if !now.Before(session.expires) {
-			delete(a.sessions, key)
-		}
-	}
-	for key, owner := range a.owners {
-		if !now.Before(owner.expires) {
-			delete(a.owners, key)
-		}
-	}
-	owner := a.owners[ownerID]
-	if previous, ok := a.sessions[previousToken]; ok {
-		owner = previous.owner
-	}
-	sessionCount := len(a.sessions)
+	now := time.Now()
+	owner := a.ownerLocked(previousToken, ownerID, now)
+	// Rotating a token needs no extra capacity, even with a full table.
+	replacing := false
 	if owner != nil {
-		if _, ok := a.sessions[owner.token]; ok {
-			sessionCount--
-		}
+		_, replacing = a.sessions[owner.token]
 	}
-	if sessionCount >= 4096 || (owner == nil && len(a.owners) >= maxBrowserOwners) {
+	full := func() bool {
+		return (!replacing && len(a.sessions) >= maxAccessSessions) || (owner == nil && len(a.owners) >= maxBrowserOwners)
+	}
+	if full() {
+		a.expireSessionsLocked(now)
+	}
+	if full() {
 		a.mu.Unlock()
 		c.JSON(http.StatusServiceUnavailable, gin.H{"code": "AUTH_BUSY", "error": "访问会话已满，请稍后再试"})
 		return
@@ -249,11 +288,7 @@ func (a *accessAuth) logout(c *gin.Context) {
 	token, _ := c.Cookie(accessCookie)
 	ownerID, _ := c.Cookie(uploadOwnerCookie)
 	a.mu.Lock()
-	owner := a.sessions[token].owner
-	if owner == nil {
-		owner = a.owners[ownerID]
-	}
-	if owner != nil && time.Now().Before(owner.expires) {
+	if owner := a.ownerLocked(token, ownerID, time.Now()); owner != nil {
 		delete(a.sessions, owner.token)
 		delete(a.owners, owner.id)
 		// Cancellation schedules cleanup and interrupts streams. It never waits
