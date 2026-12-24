@@ -40,6 +40,8 @@ On Unix, regular-file reads open with `O_NONBLOCK` and check the type on the ret
 
 ## Locks and Resource Release
 
+Requests check session expiry under a read lock. Login and logout update sessions and upload owners together under the write lock. The login rate limiter has its own lock. Every five minutes the upload cleanup task also removes expired sessions, expired upload owners and idle rate-limit entries. A login that needs space in a full table reclaims expired records immediately. Session expiry alone leaves the upload owner available for reauthentication.
+
 Completion, cancellation, and expiration share resource release. The lock order, when nested, is `session.lifecycle → FileService.mu → session.mu/listingMu`; chunk writers use `lifecycle.RLock → block lock → session.mu`. Lookups release the service lock before taking a lifecycle lock. A separate scan lock serializes directory walks. Upload publication and expiration can proceed while a scan walks the tree. Expiration copies references under the service lock, then uses `lifecycle.TryLock` to skip active transfers.
 
 Recursive deletion reserves paths under the same `FileService.mu`, scans/removes descendants outside the lock, and reacquires it for final removal and ancestor cleanup. At most two folders are processed concurrently. Upload initialization, text saves, other deletions, and cleanup consult those reservations; overlapping paths are excluded while unrelated paths proceed. Cancellation/failure releases reservations; path checks and `os.Root` confinement remain intact.

@@ -108,9 +108,14 @@ func serve(ctx context.Context, settings *config.Settings) error {
 	if err != nil {
 		slog.Error("剪贴板存储不可用", "event", "clipboard.unavailable", "error", err)
 	}
-	cleanupCtx, stopCleanup := context.WithCancel(ctx)
 	files := service.NewFileServiceWithRoots(paths.UploadRoot, paths.TempRoot)
 	defer files.Close()
+	uploadHandler := handler.NewUploadHandler(files)
+	clipboardHandler := handler.NewClipboardHandler(clipboardService)
+	routes := router.SetupRouter(uploadHandler, handler.NewFileHandler(files), clipboardHandler, settings.Logging, settings.Auth)
+	server.Handler = routes
+
+	cleanupCtx, stopCleanup := context.WithCancel(ctx)
 	cleanupDone := make(chan struct{})
 	go func() {
 		defer close(cleanupDone)
@@ -118,7 +123,8 @@ func serve(ctx context.Context, settings *config.Settings) error {
 		defer ticker.Stop()
 		for {
 			select {
-			case <-ticker.C:
+			case now := <-ticker.C:
+				routes.ExpireAuth(now)
 				files.ExpireIdle(24 * time.Hour)
 			case <-cleanupCtx.Done():
 				return
@@ -126,9 +132,6 @@ func serve(ctx context.Context, settings *config.Settings) error {
 		}
 	}()
 	defer func() { stopCleanup(); <-cleanupDone }()
-	uploadHandler := handler.NewUploadHandler(files)
-	clipboardHandler := handler.NewClipboardHandler(clipboardService)
-	server.Handler = router.SetupRouter(uploadHandler, handler.NewFileHandler(files), clipboardHandler, settings.Logging, settings.Auth)
 
 	errorsCh := make(chan error, 2)
 	remaining := 1
