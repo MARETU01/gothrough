@@ -97,7 +97,13 @@ func TestClipboardTextLimits(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, text := range []string{"", " \n\t\u3000", strings.Repeat("a", ClipboardMaxBytes+1), strings.Repeat("中", ClipboardMaxBytes/3+1), string([]byte{0xff})} {
+	for _, text := range []string{
+		"",
+		" \n\t\u3000",
+		strings.Repeat("a", ClipboardMaxBytes+1),
+		strings.Repeat("中", ClipboardMaxBytes/3+1),
+		string([]byte{0xff}),
+	} {
 		if _, err := s.Create(text); !errors.Is(err, ErrClipboardText) {
 			t.Fatalf("invalid text accepted: %v", err)
 		}
@@ -206,7 +212,10 @@ func TestClipboardSnapshotAcrossMutationsAndRestart(t *testing.T) {
 	var snapshot struct {
 		Entries []model.ClipboardEntry `json:"entries"`
 	}
-	if err := json.Unmarshal([]byte(body), &snapshot); err != nil || len(snapshot.Entries) != 1 || snapshot.Entries[0] != first || tag == emptyTag {
+	if err := json.Unmarshal([]byte(body), &snapshot); err != nil ||
+		len(snapshot.Entries) != 1 ||
+		snapshot.Entries[0] != first ||
+		tag == emptyTag {
 		t.Fatalf("created snapshot: %s %s %v", body, tag, err)
 	}
 	reopened, err := NewClipboardService(dir)

@@ -40,7 +40,16 @@ func setup(t testing.TB) (*service.FileService, *testRouter) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return s, &testRouter{Handler: router.SetupRouter(handler.NewUploadHandler(s), handler.NewFileHandler(s), handler.NewClipboardHandler(clipboard), config.DefaultLoggingSettings()), uploadDir: uploadDir, tempDir: tempDir}
+	return s, &testRouter{
+		Handler: router.SetupRouter(
+			handler.NewUploadHandler(s),
+			handler.NewFileHandler(s),
+			handler.NewClipboardHandler(clipboard),
+			config.DefaultLoggingSettings(),
+		),
+		uploadDir: uploadDir,
+		tempDir:   tempDir,
+	}
 }
 
 func post(t *testing.T, h http.Handler, path, contentType string, body io.Reader) *httptest.ResponseRecorder {
@@ -75,7 +84,12 @@ func TestRawChunksAndRangeDownload(t *testing.T) {
 	if res := post(t, h, path, "application/octet-stream", bytes.NewReader(payload[service.ChunkSize:])); res.Code != 200 {
 		t.Fatalf("raw: %d %s", res.Code, res.Body.String())
 	}
-	if res := post(t, h, "/api/upload/chunk?session_id="+info.SessionID+"&chunk_index=0", "application/octet-stream", bytes.NewReader(payload[:service.ChunkSize])); res.Code != 200 {
+	if res := post(
+		t, h,
+		"/api/upload/chunk?session_id="+info.SessionID+"&chunk_index=0",
+		"application/octet-stream",
+		bytes.NewReader(payload[:service.ChunkSize]),
+	); res.Code != 200 {
 		t.Fatalf("raw: %d %s", res.Code, res.Body.String())
 	}
 	req := httptest.NewRequest("GET", "/api/upload/status/"+info.SessionID, nil)
@@ -84,7 +98,12 @@ func TestRawChunksAndRangeDownload(t *testing.T) {
 	if status.Code != 200 {
 		t.Fatal(status.Body.String())
 	}
-	complete := post(t, h, "/api/upload/complete", "application/json", bytes.NewBufferString(fmt.Sprintf(`{"session_id":%q}`, info.SessionID)))
+	complete := post(
+		t, h,
+		"/api/upload/complete",
+		"application/json",
+		bytes.NewBufferString(fmt.Sprintf(`{"session_id":%q}`, info.SessionID)),
+	)
 	if complete.Code != 200 {
 		t.Fatalf("complete: %d %s", complete.Code, complete.Body.String())
 	}
@@ -173,11 +192,21 @@ func TestFolderUploadHTTP(t *testing.T) {
 	if err := json.Unmarshal(res.Body.Bytes(), &info); err != nil || res.Code != http.StatusOK || info.FinalFilename != path {
 		t.Fatalf("init: %d %s %v", res.Code, res.Body.String(), err)
 	}
-	res = post(t, h, "/api/upload/chunk?session_id="+info.SessionID+"&chunk_index=0", "application/octet-stream", bytes.NewBufferString("hello"))
+	res = post(
+		t, h,
+		"/api/upload/chunk?session_id="+info.SessionID+"&chunk_index=0",
+		"application/octet-stream",
+		bytes.NewBufferString("hello"),
+	)
 	if res.Code != http.StatusOK {
 		t.Fatalf("chunk: %d %s", res.Code, res.Body.String())
 	}
-	res = post(t, h, "/api/upload/complete", "application/json", bytes.NewBufferString(fmt.Sprintf(`{"session_id":%q}`, info.SessionID)))
+	res = post(
+		t, h,
+		"/api/upload/complete",
+		"application/json",
+		bytes.NewBufferString(fmt.Sprintf(`{"session_id":%q}`, info.SessionID)),
+	)
 	if res.Code != http.StatusOK {
 		t.Fatalf("complete: %d %s", res.Code, res.Body.String())
 	}
@@ -187,7 +216,10 @@ func TestFolderUploadHTTP(t *testing.T) {
 		Files     []model.FileInfo `json:"files"`
 		TotalSize int64            `json:"total_size"`
 	}
-	if err := json.Unmarshal(res.Body.Bytes(), &list); err != nil || res.Code != http.StatusOK || len(list.Files) != 1 || list.Files[0].Name != path {
+	if err := json.Unmarshal(res.Body.Bytes(), &list); err != nil ||
+		res.Code != http.StatusOK ||
+		len(list.Files) != 1 ||
+		list.Files[0].Name != path {
 		t.Fatalf("list: %d %s %v", res.Code, res.Body.String(), err)
 	}
 	urlPath := "/api/files/" + url.PathEscape(path)
@@ -206,7 +238,12 @@ func TestFolderUploadHTTP(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(h.uploadDir, path)); !os.IsNotExist(err) {
 		t.Fatalf("file not deleted: %v", err)
 	}
-	res = post(t, h, "/api/upload/init", "application/json", bytes.NewBufferString(`{"filename":"file.txt","relative_path":"../file.txt","total_size":0}`))
+	res = post(
+		t, h,
+		"/api/upload/init",
+		"application/json",
+		bytes.NewBufferString(`{"filename":"file.txt","relative_path":"../file.txt","total_size":0}`),
+	)
 	if res.Code != http.StatusBadRequest {
 		t.Fatalf("traversal init: %d %s", res.Code, res.Body.String())
 	}
@@ -222,7 +259,12 @@ func TestInvalidRawAndEmpty(t *testing.T) {
 			t.Fatalf("invalid length: %d %s", res.Code, res.Body.String())
 		}
 	}
-	res := post(t, h, "/api/upload/chunk?session_id=../../anything&chunk_index=0", "application/octet-stream", bytes.NewBufferString("data"))
+	res := post(
+		t, h,
+		"/api/upload/chunk?session_id=../../anything&chunk_index=0",
+		"application/octet-stream",
+		bytes.NewBufferString("data"),
+	)
 	if res.Code != 404 {
 		t.Fatal(res.Code)
 	}
@@ -262,7 +304,11 @@ func BenchmarkHTTPUpload(b *testing.B) {
 				for range workers {
 					wg.Go(func() {
 						for index := range jobs {
-							req, err := http.NewRequest(http.MethodPost, fmt.Sprintf("%s/api/upload/chunk?session_id=%s&chunk_index=%d", server.URL, info.SessionID, index), bytes.NewReader(chunk))
+							req, err := http.NewRequest(
+								http.MethodPost,
+								fmt.Sprintf("%s/api/upload/chunk?session_id=%s&chunk_index=%d", server.URL, info.SessionID, index),
+								bytes.NewReader(chunk),
+							)
 							if err != nil {
 								b.Error(err)
 								return

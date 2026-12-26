@@ -50,7 +50,9 @@ func TestFileAPIsHideStorageFailures(t *testing.T) {
 	}
 	res := httptest.NewRecorder()
 	res = post(t, h, "/api/batch-delete", "application/json", strings.NewReader(`{"entries":[{"path":"folder","folder":false}]}`))
-	if res.Code != http.StatusOK || !strings.Contains(res.Body.String(), `"code":"SELECTION_CHANGED"`) || strings.Contains(res.Body.String(), h.uploadDir) {
+	if res.Code != http.StatusOK ||
+		!strings.Contains(res.Body.String(), `"code":"SELECTION_CHANGED"`) ||
+		strings.Contains(res.Body.String(), h.uploadDir) {
 		t.Fatalf("unexpected folder deletion result: %d %s", res.Code, res.Body.String())
 	}
 	if _, err := os.Stat(filepath.Join(h.uploadDir, "folder")); err != nil {

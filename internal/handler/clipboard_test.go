@@ -145,7 +145,10 @@ func TestClipboardConditionalList(t *testing.T) {
 	}
 	clear := httptest.NewRecorder()
 	h.ServeHTTP(clear, httptest.NewRequest(http.MethodDelete, "/api/clipboard", nil))
-	if res := get(changed.Header().Get("ETag")); clear.Code != 200 || res.Code != 200 || res.Body.String() != initial.Body.String() || res.Header().Get("ETag") != etag {
+	if res := get(changed.Header().Get("ETag")); clear.Code != 200 ||
+		res.Code != 200 ||
+		res.Body.String() != initial.Body.String() ||
+		res.Header().Get("ETag") != etag {
 		t.Fatalf("cleared response: %d %s", res.Code, res.Body.String())
 	}
 }

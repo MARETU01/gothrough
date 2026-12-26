@@ -22,8 +22,12 @@ type LogFileSettings struct {
 }
 
 func DefaultLoggingSettings() LoggingSettings {
-	return LoggingSettings{Level: "info", Format: "text", AccessLog: true,
-		File: LogFileSettings{Path: "logs/gothrough.log", MaxSizeMB: 10, MaxBackups: 5}}
+	return LoggingSettings{
+		Level:     "info",
+		Format:    "text",
+		AccessLog: true,
+		File:      LogFileSettings{Path: "logs/gothrough.log", MaxSizeMB: 10, MaxBackups: 5},
+	}
 }
 
 func (s LoggingSettings) Validate() error {

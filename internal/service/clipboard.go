@@ -56,7 +56,11 @@ func NewClipboardServiceWithRoot(root *os.Root, options ...config.ClipboardImage
 }
 
 func newClipboardService(dir string, root *os.Root, options []config.ClipboardImageSettings) (*ClipboardService, error) {
-	s := &ClipboardService{root: root, path: filepath.Join(dir, "history.json"), entries: []model.ClipboardEntry{}}
+	s := &ClipboardService{
+		root:    root,
+		path:    filepath.Join(dir, "history.json"),
+		entries: []model.ClipboardEntry{},
+	}
 	s.imageDir = filepath.Join(dir, "images")
 	s.imageSettings = config.DefaultClipboardImageSettings()
 	if len(options) > 0 && options[0] != (config.ClipboardImageSettings{}) {
@@ -161,7 +165,12 @@ func (s *ClipboardService) Create(text string) (model.ClipboardEntry, error) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	entry := model.ClipboardEntry{ID: uuid.NewV7().String(), Type: "text", Text: text, CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)}
+	entry := model.ClipboardEntry{
+		ID:        uuid.NewV7().String(),
+		Type:      "text",
+		Text:      text,
+		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}
 	next := make([]model.ClipboardEntry, 1, ClipboardMaxEntries)
 	next[0] = entry
 	next = append(next, s.entries[:min(len(s.entries), ClipboardMaxEntries-1)]...)

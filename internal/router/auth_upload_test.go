@@ -144,10 +144,12 @@ func TestExpiredAccessKeepsOwnerUntilExplicitLogout(t *testing.T) {
 	if fresh := res.Result().Cookies(); len(fresh) != 2 || fresh[1].Value != ownerCookie.Value || fresh[0].Value == session.Value {
 		t.Fatal("reauthentication failed to retain the owner and rotate the access session")
 	}
-	if res := authRequest(r, "POST", "/logout", "", ownerCookie, "https://elsewhere.invalid", false); res.Code != 403 || owner.ctx.Err() != nil {
+	if res := authRequest(r, "POST", "/logout", "", ownerCookie, "https://elsewhere.invalid", false); res.Code != 403 ||
+		owner.ctx.Err() != nil {
 		t.Fatal("cross-origin owner-only logout was not rejected")
 	}
-	if res := authRequest(r, "POST", "/logout", "", ownerCookie, "", false); res.Code != 204 || !errors.Is(owner.ctx.Err(), context.Canceled) {
+	if res := authRequest(r, "POST", "/logout", "", ownerCookie, "", false); res.Code != 204 ||
+		!errors.Is(owner.ctx.Err(), context.Canceled) {
 		t.Fatal("owner-only logout did not cancel retained uploads")
 	}
 }

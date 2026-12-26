@@ -126,7 +126,10 @@ func TestRecursiveDeletionCannotBypassAChangedChildVersion(t *testing.T) {
 		t.Fatal(err)
 	}
 	results, err := s.DeleteSelection(context.Background(), []SelectionEntry{folder, child, outside})
-	if err != nil || !errors.Is(results[0].Err, ErrSelectionChanged) || !errors.Is(results[1].Err, ErrSelectionChanged) || results[2].Err != nil {
+	if err != nil ||
+		!errors.Is(results[0].Err, ErrSelectionChanged) ||
+		!errors.Is(results[1].Err, ErrSelectionChanged) ||
+		results[2].Err != nil {
 		t.Fatalf("mixed batch: %+v %v", results, err)
 	}
 	if body, err := os.ReadFile(filepath.Join(s.uploadDir, "docs", "child.txt")); err != nil || string(body) != "changed" {

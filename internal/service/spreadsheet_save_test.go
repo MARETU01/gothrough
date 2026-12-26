@@ -16,7 +16,9 @@ func TestSpreadsheetSaveReceiptSurvivesLaterEditsAndDeletion(t *testing.T) {
 	s := testService(t)
 	original := workbookFixture(t, s)
 	id := uuid.NewV7().String()
-	changes := []SpreadsheetChange{{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "first save"}}
+	changes := []SpreadsheetChange{
+		{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "first save"},
+	}
 	if status := s.SpreadsheetSaveStatus("book.xlsx", id); status.Status != "unknown" {
 		t.Fatal(status)
 	}
@@ -30,10 +32,14 @@ func TestSpreadsheetSaveReceiptSurvivesLaterEditsAndDeletion(t *testing.T) {
 	if status := s.SpreadsheetSaveStatus("another.xlsx", id); status.Status != "unknown" {
 		t.Fatal("receipt crossed paths")
 	}
-	if _, err := s.SaveSpreadsheetOperation(context.Background(), "book.xlsx", "different", changes, id); !errors.Is(err, ErrSpreadsheetOperation) {
+	if _, err := s.SaveSpreadsheetOperation(
+		context.Background(), "book.xlsx", "different", changes, id,
+	); !errors.Is(err, ErrSpreadsheetOperation) {
 		t.Fatalf("identifier reused: %v", err)
 	}
-	latest, err := s.SaveSpreadsheet(context.Background(), "book.xlsx", result.Version, []SpreadsheetChange{{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "later save"}})
+	latest, err := s.SaveSpreadsheet(context.Background(), "book.xlsx", result.Version, []SpreadsheetChange{
+		{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "later save"},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -49,7 +55,9 @@ func TestSpreadsheetSaveReceiptSurvivesLaterEditsAndDeletion(t *testing.T) {
 	if err := s.DeleteFile("book.xlsx"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SaveSpreadsheetOperation(context.Background(), "book.xlsx", TextVersion(original), changes, id); err != nil {
+	if _, err := s.SaveSpreadsheetOperation(
+		context.Background(), "book.xlsx", TextVersion(original), changes, id,
+	); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(s.uploadDir, "book.xlsx")); !errors.Is(err, os.ErrNotExist) {
@@ -61,7 +69,9 @@ func TestSpreadsheetSaveConcurrentRetryAndFailureCleanup(t *testing.T) {
 	s := testService(t)
 	original := workbookFixture(t, s)
 	id := uuid.NewV7().String()
-	changes := []SpreadsheetChange{{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "saved once"}}
+	changes := []SpreadsheetChange{
+		{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "saved once"},
+	}
 	var workers sync.WaitGroup
 	results := make(chan error, 2)
 	for range 2 {
@@ -98,7 +108,9 @@ func TestSpreadsheetSaveConcurrentRetryAndFailureCleanup(t *testing.T) {
 	if s.SpreadsheetSaveStatus("book.xlsx", id).Status != "unknown" {
 		t.Fatal("expired receipt retained")
 	}
-	if _, err := s.SaveSpreadsheetOperation(context.Background(), "book.xlsx", TextVersion(original), changes, id); !errors.Is(err, ErrTextConflict) {
+	if _, err := s.SaveSpreadsheetOperation(
+		context.Background(), "book.xlsx", TextVersion(original), changes, id,
+	); !errors.Is(err, ErrTextConflict) {
 		t.Fatalf("expired operation overwrote workbook: %v", err)
 	}
 }
@@ -112,9 +124,16 @@ func TestSpreadsheetSaveReceiptBoundAndPendingStatus(t *testing.T) {
 		if index == 0 {
 			id = oldest
 		}
-		s.saveReceipts[id] = saveReceipt{kind: "spreadsheet", path: "book.xlsx", version: "saved", expires: time.Now().Add(time.Duration(index+1) * time.Minute)}
+		s.saveReceipts[id] = saveReceipt{
+			kind:    "spreadsheet",
+			path:    "book.xlsx",
+			version: "saved",
+			expires: time.Now().Add(time.Duration(index+1) * time.Minute),
+		}
 	}
-	result, err := s.SaveSpreadsheetOperation(context.Background(), "book.xlsx", TextVersion(original), []SpreadsheetChange{{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "new save"}}, uuid.NewV7().String())
+	result, err := s.SaveSpreadsheetOperation(context.Background(), "book.xlsx", TextVersion(original), []SpreadsheetChange{
+		{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "new save"},
+	}, uuid.NewV7().String())
 	if err != nil || result.Status != "saved" || len(s.saveReceipts) != maxSaveReceipts {
 		t.Fatalf("bounded save: %v %v", result, err)
 	}

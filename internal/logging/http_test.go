@@ -98,7 +98,11 @@ func TestSuccessfulRequestFilteringAndFailureDetails(t *testing.T) {
 			}
 		})
 		for _, request := range []struct{ method, path string }{
-			{http.MethodGet, "/api/clipboard"}, {http.MethodGet, "/api/files"}, {http.MethodGet, "/api/disk-info"}, {http.MethodGet, "/api/upload/status/id"}, {http.MethodPost, "/api/upload/chunk"},
+			{http.MethodGet, "/api/clipboard"},
+			{http.MethodGet, "/api/files"},
+			{http.MethodGet, "/api/disk-info"},
+			{http.MethodGet, "/api/upload/status/id"},
+			{http.MethodPost, "/api/upload/chunk"},
 		} {
 			r.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(request.method, request.path, nil))
 		}

@@ -49,7 +49,18 @@ func TestFolderUploadPreservesPathsAndConflicts(t *testing.T) {
 
 func TestFolderUploadRejectsUnsafePaths(t *testing.T) {
 	s := testService(t)
-	for _, path := range []string{"../a", "a/../../b", "/absolute/a", `C:\dir\a`, `\\server\a`, "a//b", "a/./b", "a/../b", "a/", strings.Repeat("a/", 33) + "b"} {
+	for _, path := range []string{
+		"../a",
+		"a/../../b",
+		"/absolute/a",
+		`C:\dir\a`,
+		`\\server\a`,
+		"a//b",
+		"a/./b",
+		"a/../b",
+		"a/",
+		strings.Repeat("a/", 33) + "b",
+	} {
 		if _, err := s.InitSession(model.InitRequest{Filename: "a", RelativePath: path}); !errors.Is(err, ErrPath) {
 			t.Errorf("%q: expected invalid path, got %v", path, err)
 		}

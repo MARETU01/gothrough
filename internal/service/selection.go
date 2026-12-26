@@ -100,7 +100,10 @@ func (s *FileService) DeleteSelection(ctx context.Context, entries []SelectionEn
 			for _, child := range order[:position] {
 				if entries[child].DeleteVersion != "" {
 					failure := results[child].Err
-					guarded = append(guarded, guardedDeletion{entries[child].Path, failure != nil && !errors.Is(failure, os.ErrNotExist)})
+					guarded = append(guarded, guardedDeletion{
+						entries[child].Path,
+						failure != nil && !errors.Is(failure, os.ErrNotExist),
+					})
 				}
 			}
 		}
@@ -283,7 +286,13 @@ func (s *FileService) deleteSelected(ctx context.Context, entry SelectionEntry, 
 
 // Resolve ancestors by filesystem identity, including aliases on volumes with
 // case folding, before reserving the recursive deletion.
-func checkGuardedDescendants(ctx context.Context, root *os.Root, name string, folder os.FileInfo, guarded []guardedDeletion) error {
+func checkGuardedDescendants(
+	ctx context.Context,
+	root *os.Root,
+	name string,
+	folder os.FileInfo,
+	guarded []guardedDeletion,
+) error {
 	depth := strings.Count(name, "/") + 1
 	for _, child := range guarded {
 		if err := ctx.Err(); err != nil {

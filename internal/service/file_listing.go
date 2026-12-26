@@ -90,8 +90,15 @@ func (s *FileService) loadListing(force bool) (*fileListing, error) {
 			return previous, nil
 		}
 		s.listingVersion++
-		listing := &fileListing{files: files, totalSize: size, expires: time.Now().Add(fileListingTTL), interval: fileListingTTL, version: s.listingVersion,
-			deleteRevisions: maps.Clone(s.deleteRevisions), directories: directories}
+		listing := &fileListing{
+			files:           files,
+			totalSize:       size,
+			expires:         time.Now().Add(fileListingTTL),
+			interval:        fileListingTTL,
+			version:         s.listingVersion,
+			deleteRevisions: maps.Clone(s.deleteRevisions),
+			directories:     directories,
+		}
 		s.listing = listing
 		s.listingMu.Unlock()
 		return listing, nil
@@ -114,8 +121,12 @@ type ListingSnapshot struct {
 }
 
 func (snapshot ListingSnapshot) Data() FileList {
-	return FileList{Files: append([]model.FileInfo{}, snapshot.files...), TotalSize: snapshot.totalSize,
-		TotalSizeDisplay: utils.FormatFileSize(snapshot.totalSize), HasFiles: len(snapshot.files) > 0}
+	return FileList{
+		Files:            append([]model.FileInfo{}, snapshot.files...),
+		TotalSize:        snapshot.totalSize,
+		TotalSizeDisplay: utils.FormatFileSize(snapshot.totalSize),
+		HasFiles:         len(snapshot.files) > 0,
+	}
 }
 
 // FileListSnapshot returns a read-only snapshot and its generation, independent of HTTP encoding.

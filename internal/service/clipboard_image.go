@@ -63,7 +63,8 @@ func (s *ClipboardService) CreateImage(input io.Reader) (model.ClipboardEntry, e
 	if err != nil || (format != "png" && format != "jpeg") {
 		return model.ClipboardEntry{}, ErrClipboardImage
 	}
-	if dim.Width <= 0 || dim.Height <= 0 || int64(dim.Width) > int64(s.imageSettings.MaxPixels)/int64(dim.Height) {
+	if dim.Width <= 0 || dim.Height <= 0 ||
+		int64(dim.Width) > int64(s.imageSettings.MaxPixels)/int64(dim.Height) {
 		return model.ClipboardEntry{}, ErrClipboardImageSize
 	}
 	decoded, _, err := image.Decode(bytes.NewReader(data))
@@ -78,8 +79,18 @@ func (s *ClipboardService) CreateImage(input io.Reader) (model.ClipboardEntry, e
 	if err != nil {
 		return model.ClipboardEntry{}, err
 	}
-	entry := model.ClipboardEntry{ID: uuid.NewV7().String(), Type: "image", CreatedAt: time.Now().UTC().Format(time.RFC3339Nano)}
-	entry.Image = model.ClipboardImage{URL: "/api/clipboard/" + entry.ID + "/image", MimeType: "image/png", Size: int64(encoded.Len()), Width: dim.Width, Height: dim.Height}
+	entry := model.ClipboardEntry{
+		ID:        uuid.NewV7().String(),
+		Type:      "image",
+		CreatedAt: time.Now().UTC().Format(time.RFC3339Nano),
+	}
+	entry.Image = model.ClipboardImage{
+		URL:      "/api/clipboard/" + entry.ID + "/image",
+		MimeType: "image/png",
+		Size:     int64(encoded.Len()),
+		Width:    dim.Width,
+		Height:   dim.Height,
+	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	next := append([]model.ClipboardEntry{entry}, s.entries[:min(len(s.entries), ClipboardMaxEntries-1)]...)
@@ -138,7 +149,13 @@ func (s *ClipboardService) OpenImage(id string) (*os.File, error) {
 
 func (s *ClipboardService) validStoredImage(entry model.ClipboardEntry) bool {
 	parsed, err := uuid.Parse(entry.ID)
-	if err != nil || parsed.String() != entry.ID || entry.Text != "" || entry.Image.MimeType != "image/png" || entry.Image.Size <= 0 || entry.Image.Width <= 0 || entry.Image.Height <= 0 || entry.Image.URL != "/api/clipboard/"+entry.ID+"/image" {
+	if err != nil ||
+		parsed.String() != entry.ID ||
+		entry.Text != "" ||
+		entry.Image.MimeType != "image/png" ||
+		entry.Image.Size <= 0 ||
+		entry.Image.Width <= 0 || entry.Image.Height <= 0 ||
+		entry.Image.URL != "/api/clipboard/"+entry.ID+"/image" {
 		return false
 	}
 	root, err := s.openImageRoot()
@@ -170,7 +187,10 @@ func (s *ClipboardService) removeImage(name string) {
 		err = root.Remove(name)
 	}
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
-		slog.Warn("清理剪贴板图片失败", "event", "clipboard.image_cleanup_failed", "error", err)
+		slog.Warn("清理剪贴板图片失败",
+			"event", "clipboard.image_cleanup_failed",
+			"error", err,
+		)
 	}
 }
 
@@ -183,19 +203,26 @@ func (s *ClipboardService) cleanupOrphanImages() {
 	}
 	root, err := s.openImageRoot()
 	if err != nil {
-		slog.Warn("检查剪贴板图片失败", "event", "clipboard.image_cleanup_failed", "error", err)
+		slog.Warn("检查剪贴板图片失败",
+			"event", "clipboard.image_cleanup_failed",
+			"error", err,
+		)
 		return
 	}
 	defer root.Close()
 	files, err := fs.ReadDir(root.FS(), ".")
 	if err != nil {
-		slog.Warn("检查剪贴板图片失败", "event", "clipboard.image_cleanup_failed", "error", err)
+		slog.Warn("检查剪贴板图片失败",
+			"event", "clipboard.image_cleanup_failed",
+			"error", err,
+		)
 		return
 	}
 	for _, file := range files {
 		name := file.Name()
 		_, idErr := uuid.Parse(strings.TrimSuffix(name, ".png"))
-		owned := (strings.HasSuffix(name, ".png") && idErr == nil) || (strings.HasPrefix(name, ".image-") && strings.HasSuffix(name, ".tmp"))
+		owned := (strings.HasSuffix(name, ".png") && idErr == nil) ||
+			(strings.HasPrefix(name, ".image-") && strings.HasSuffix(name, ".tmp"))
 		if !file.IsDir() && owned && !retained[name] {
 			s.removeImage(name)
 		}

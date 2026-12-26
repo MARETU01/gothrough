@@ -21,7 +21,11 @@ func TestStoredTextGetsExplicitTypeWithoutRewritingOrLosingHistory(t *testing.T)
 		t.Fatal(err)
 	}
 	entries := s.List()
-	if len(entries) != 1 || entries[0].Type != "text" || entries[0].ID != "kept-id" || entries[0].Text != "keep this text" || entries[0].CreatedAt != "2026-11-05T12:00:00Z" {
+	if len(entries) != 1 ||
+		entries[0].Type != "text" ||
+		entries[0].ID != "kept-id" ||
+		entries[0].Text != "keep this text" ||
+		entries[0].CreatedAt != "2026-11-05T12:00:00Z" {
 		t.Fatalf("history changed: %+v", entries)
 	}
 	body, _ := s.Snapshot()

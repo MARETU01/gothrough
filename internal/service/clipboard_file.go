@@ -30,7 +30,10 @@ func writeClipboardRootFile(root *os.Root, target, pattern string, write func(io
 	}
 	defer func() {
 		if err := root.Remove(name); err != nil && !errors.Is(err, os.ErrNotExist) {
-			slog.Warn("清理剪贴板临时文件失败", "event", "clipboard.cleanup_failed", "error", err)
+			slog.Warn("清理剪贴板临时文件失败",
+				"event", "clipboard.cleanup_failed",
+				"error", err,
+			)
 		}
 	}()
 	defer file.Close()

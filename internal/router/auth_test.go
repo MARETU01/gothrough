@@ -86,11 +86,20 @@ func TestAccessSessionLifecycle(t *testing.T) {
 		t.Fatalf("login: %d %s", w.Code, w.Body.String())
 	}
 	cookie := w.Result().Cookies()[0]
-	if !cookie.HttpOnly || !cookie.Secure || cookie.SameSite != http.SameSiteStrictMode || cookie.Path != "/api" || cookie.MaxAge != 43200 {
+	if !cookie.HttpOnly ||
+		!cookie.Secure ||
+		cookie.SameSite != http.SameSiteStrictMode ||
+		cookie.Path != "/api" ||
+		cookie.MaxAge != 43200 {
 		t.Fatalf("cookie: %+v", cookie)
 	}
 	owner := w.Result().Cookies()[1]
-	if owner.Name != uploadOwnerCookie || !owner.HttpOnly || !owner.Secure || owner.SameSite != http.SameSiteStrictMode || owner.Path != "/api" || owner.MaxAge != int(uploadOwnerLifetime.Seconds()) {
+	if owner.Name != uploadOwnerCookie ||
+		!owner.HttpOnly ||
+		!owner.Secure ||
+		owner.SameSite != http.SameSiteStrictMode ||
+		owner.Path != "/api" ||
+		owner.MaxAge != int(uploadOwnerLifetime.Seconds()) {
 		t.Fatal("upload-owner cookie attributes are incorrect")
 	}
 	if w = authRequest(r, "GET", "/api/private", "", owner, "", true); w.Code != 401 {
@@ -109,7 +118,10 @@ func TestAccessSessionLifecycle(t *testing.T) {
 		t.Fatal("logout did not revoke token")
 	}
 	// Even a correctly shaped random cookie cannot authorize access.
-	if w = authRequest(r, "GET", "/api/private", "", &http.Cookie{Name: accessCookie, Value: strings.Repeat("a", 64)}, "", false); w.Code != 401 {
+	if w = authRequest(r, "GET", "/api/private", "", &http.Cookie{
+		Name:  accessCookie,
+		Value: strings.Repeat("a", 64),
+	}, "", false); w.Code != 401 {
 		t.Fatal("forged cookie accepted")
 	}
 	a.sessions["expired"] = accessSession{expires: time.Now().Add(-time.Second)}
@@ -134,7 +146,8 @@ func TestAccessDisabledAndRateLimit(t *testing.T) {
 			t.Fatal("oversized login accepted")
 		}
 		a.sources["192.0.2.1"] = loginBucket{tokens: 0, refilled: time.Now()}
-		if w := authRequest(r, "POST", "/login", `{"password":"test-password"}`, nil, "", false); w.Code != 429 || w.Header().Get("Retry-After") == "" {
+		if w := authRequest(r, "POST", "/login", `{"password":"test-password"}`, nil, "", false); w.Code != 429 ||
+			w.Header().Get("Retry-After") == "" {
 			t.Fatal("missing rate limit")
 		}
 	}

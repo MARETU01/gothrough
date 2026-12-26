@@ -25,9 +25,24 @@ func (h *FileHandler) ListFiles(c *gin.Context) {
 		respondError(c, nil, http.StatusBadRequest, "INVALID_FILE_QUERY", "文件查询参数无效")
 		return
 	}
-	query := service.BrowserQuery{Directory: c.Query("dir"), Search: c.Query("q"), Sort: c.DefaultQuery("sort", "mtime_desc"), Page: 1, PageSize: 20}
-	valid := (c.Query("refresh") == "" || c.Query("refresh") == "1") && len(query.Directory) <= 4096 && len(query.Search) <= 1024 && !strings.ContainsAny(query.Directory, "\\\x00") &&
-		(query.Directory == "" || (path.Clean(query.Directory) == query.Directory && query.Directory != "." && query.Directory != ".." && !strings.HasPrefix(query.Directory, "../") && !strings.HasPrefix(query.Directory, "/")))
+
+	query := service.BrowserQuery{
+		Directory: c.Query("dir"),
+		Search:    c.Query("q"),
+		Sort:      c.DefaultQuery("sort", "mtime_desc"),
+		Page:      1,
+		PageSize:  20,
+	}
+	valid := (c.Query("refresh") == "" || c.Query("refresh") == "1") &&
+		len(query.Directory) <= 4096 &&
+		len(query.Search) <= 1024 &&
+		!strings.ContainsAny(query.Directory, "\\\x00") &&
+		(query.Directory == "" ||
+			(path.Clean(query.Directory) == query.Directory &&
+				query.Directory != "." && query.Directory != ".." &&
+				!strings.HasPrefix(query.Directory, "../") &&
+				!strings.HasPrefix(query.Directory, "/")))
+
 	for key, target := range map[string]*int{"page": &query.Page, "page_size": &query.PageSize} {
 		if value, exists := c.GetQuery(key); exists {
 			number, err := strconv.Atoi(value)
@@ -38,6 +53,7 @@ func (h *FileHandler) ListFiles(c *gin.Context) {
 			}
 		}
 	}
+
 	switch query.Sort {
 	case "name_asc", "name_desc", "size_asc", "size_desc", "mtime_asc", "mtime_desc":
 	default:
@@ -47,17 +63,20 @@ func (h *FileHandler) ListFiles(c *gin.Context) {
 		respondError(c, nil, http.StatusBadRequest, "INVALID_FILE_QUERY", "文件查询参数无效")
 		return
 	}
+
 	if c.Query("refresh") == "1" {
 		if err := h.files.RefreshFiles(); err != nil {
 			respondError(c, err, 500, "FILE_LIST_FAILED", "获取文件列表失败，请稍后重试")
 			return
 		}
 	}
+
 	page, version, err := h.files.FileBrowserSnapshot(query)
 	if err != nil {
 		respondError(c, err, 500, "FILE_LIST_FAILED", "获取文件列表失败，请稍后重试")
 		return
 	}
+
 	response, err := h.encodeListing(fmt.Sprintf("browser:%#v", query), version, func() any { return page })
 	if err != nil {
 		respondError(c, err, 500, "FILE_LIST_FAILED", "获取文件列表失败，请稍后重试")

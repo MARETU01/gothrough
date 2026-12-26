@@ -40,7 +40,10 @@ func TestCompletionReceiptsAreBoundedAndExpired(t *testing.T) {
 	now := time.Now()
 	for i := range MaxCompletedSessions {
 		id := fmt.Sprint(i)
-		s.completed[id] = completedSession{result: model.UploadCompletion{SessionID: id}, expires: now.Add(time.Minute + time.Duration(i)*time.Millisecond)}
+		s.completed[id] = completedSession{
+			result:  model.UploadCompletion{SessionID: id},
+			expires: now.Add(time.Minute + time.Duration(i)*time.Millisecond),
+		}
 	}
 	s.rememberCompletion(model.UploadCompletion{SessionID: "new"})
 	if len(s.completed) != MaxCompletedSessions {

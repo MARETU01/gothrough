@@ -13,10 +13,16 @@ func TestLoggingSettingsDefaultsAndOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Logging.Level != "debug" || cfg.Logging.Format != "json" || cfg.Logging.AccessLog || cfg.Logging.LogChunks || cfg.Logging.LogPolling {
+	if cfg.Logging.Level != "debug" ||
+		cfg.Logging.Format != "json" ||
+		cfg.Logging.AccessLog ||
+		cfg.Logging.LogChunks ||
+		cfg.Logging.LogPolling {
 		t.Fatalf("YAML: %+v", cfg.Logging)
 	}
-	if cfg.Logging.File.Path != filepath.Join(root, "logs", "gothrough.log") || cfg.Logging.File.MaxSizeMB != 10 || cfg.Logging.File.MaxBackups != 5 {
+	if cfg.Logging.File.Path != filepath.Join(root, "logs", "gothrough.log") ||
+		cfg.Logging.File.MaxSizeMB != 10 ||
+		cfg.Logging.File.MaxBackups != 5 {
 		t.Fatalf("file defaults: %+v", cfg.Logging.File)
 	}
 	if _, err := os.Stat(filepath.Dir(cfg.Logging.File.Path)); !os.IsNotExist(err) {
@@ -30,10 +36,17 @@ func TestLoggingSettingsDefaultsAndOverrides(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Logging.Level != "warn" || cfg.Logging.Format != "text" || !cfg.Logging.AccessLog || !cfg.Logging.LogChunks || !cfg.Logging.LogPolling || cfg.Logging.File.Enabled {
+	if cfg.Logging.Level != "warn" ||
+		cfg.Logging.Format != "text" ||
+		!cfg.Logging.AccessLog ||
+		!cfg.Logging.LogChunks ||
+		!cfg.Logging.LogPolling ||
+		cfg.Logging.File.Enabled {
 		t.Fatalf("env override: %+v", cfg.Logging)
 	}
-	if cfg.Logging.File.Path != filepath.Join(root, "custom", "app.log") || cfg.Logging.File.MaxSizeMB != 3 || cfg.Logging.File.MaxBackups != 2 {
+	if cfg.Logging.File.Path != filepath.Join(root, "custom", "app.log") ||
+		cfg.Logging.File.MaxSizeMB != 3 ||
+		cfg.Logging.File.MaxBackups != 2 {
 		t.Fatal("file overrides not applied")
 	}
 }

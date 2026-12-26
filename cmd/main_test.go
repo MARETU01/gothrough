@@ -94,7 +94,11 @@ func TestStartupBanner(t *testing.T) {
 func TestServerShutdownLogsAndSessionCleanup(t *testing.T) {
 	preserveLogger(t)
 	dir := t.TempDir()
-	settings := &config.Settings{Server: config.ServerSettings{Host: "127.0.0.1", Port: 0}, Storage: config.StorageSettings{DataDir: dir}, Logging: config.DefaultLoggingSettings()}
+	settings := &config.Settings{
+		Server:  config.ServerSettings{Host: "127.0.0.1", Port: 0},
+		Storage: config.StorageSettings{DataDir: dir},
+		Logging: config.DefaultLoggingSettings(),
+	}
 	settings.Logging.Format, settings.Logging.File.Enabled = "json", true
 	settings.Logging.File.Path = filepath.Join(dir, "logs", "app.log")
 	capture := &lifecycleCapture{started: make(chan string, 1)}
@@ -128,7 +132,11 @@ func TestServerShutdownLogsAndSessionCleanup(t *testing.T) {
 		t.Fatal("server did not start")
 	}
 	client := &http.Client{Timeout: 5 * time.Second}
-	res, err := client.Post("http://"+address+"/api/upload/init", "application/json", strings.NewReader(`{"filename":"unfinished.txt","total_size":4}`))
+	res, err := client.Post(
+		"http://"+address+"/api/upload/init",
+		"application/json",
+		strings.NewReader(`{"filename":"unfinished.txt","total_size":4}`),
+	)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +183,11 @@ func TestBindFailurePreservesTemporaryUploads(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer listener.Close()
-	settings := &config.Settings{Server: config.ServerSettings{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port}, Storage: config.StorageSettings{DataDir: t.TempDir()}, Logging: config.DefaultLoggingSettings()}
+	settings := &config.Settings{
+		Server:  config.ServerSettings{Host: "127.0.0.1", Port: listener.Addr().(*net.TCPAddr).Port},
+		Storage: config.StorageSettings{DataDir: t.TempDir()},
+		Logging: config.DefaultLoggingSettings(),
+	}
 	session := filepath.Join(settings.Storage.DataDir, "temp_uploads", "active-session")
 	if err := os.MkdirAll(session, 0700); err != nil {
 		t.Fatal(err)
@@ -224,7 +236,11 @@ func TestClipboardFailureKeepsFileServiceAvailable(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	settings := &config.Settings{Server: config.ServerSettings{Host: "127.0.0.1"}, Storage: config.StorageSettings{DataDir: dir}, Logging: config.DefaultLoggingSettings()}
+	settings := &config.Settings{
+		Server:  config.ServerSettings{Host: "127.0.0.1"},
+		Storage: config.StorageSettings{DataDir: dir},
+		Logging: config.DefaultLoggingSettings(),
+	}
 	capture := &lifecycleCapture{started: make(chan string, 1)}
 	settings.Logging.Format = "json"
 	logger, _, err := logging.New(settings.Logging, capture)

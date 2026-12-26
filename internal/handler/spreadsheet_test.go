@@ -36,7 +36,10 @@ func TestSpreadsheetHTTPReadSaveAndValidation(t *testing.T) {
 	if err := json.Unmarshal(res.Body.Bytes(), &preview); err != nil {
 		t.Fatal(err)
 	}
-	if res.Code != 200 || preview.Kind != "spreadsheet" || preview.Sheets[0].Cells["A1"].Value != "original" || res.Header().Get("Cache-Control") != "no-store" {
+	if res.Code != 200 ||
+		preview.Kind != "spreadsheet" ||
+		preview.Sheets[0].Cells["A1"].Value != "original" ||
+		res.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("preview: %d %s", res.Code, res.Body.String())
 	}
 	for _, tc := range []struct {
@@ -91,7 +94,12 @@ func TestSpreadsheetOperationHTTPConfirmation(t *testing.T) {
 		if err := json.Unmarshal(res.Body.Bytes(), &result); err != nil {
 			t.Fatal(err)
 		}
-		if res.Code != 200 || result.Status != "saved" || result.Version == "" || (attempt == 0 && result.Preview == nil) || (attempt == 1 && result.Preview != nil) {
+		if res.Code != 200 ||
+			result.Status != "saved" ||
+			result.Version == "" ||
+			(attempt == 0 && result.Preview == nil) ||
+			(attempt == 1 &&
+				result.Preview != nil) {
 			t.Fatalf("save response: %d %s", res.Code, res.Body.String())
 		}
 	}

@@ -1,1 +1,6 @@
-.github/scripts/*.sh text eol=lf
+# Keep text files consistent across platforms, including Windows checkouts.
+* text=auto eol=lf
+
+# Windows batch scripts use native line endings.
+*.bat text eol=crlf
+*.cmd text eol=crlf

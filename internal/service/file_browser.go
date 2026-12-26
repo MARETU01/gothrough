@@ -49,11 +49,17 @@ func cloneBrowserPage(page BrowserPage) BrowserPage {
 }
 
 func newBrowserIndex(files []model.FileInfo) *browserIndex {
-	index := &browserIndex{children: map[string][]BrowserEntry{"": {}}, pages: make(map[BrowserQuery]BrowserPage)}
+	index := &browserIndex{
+		children: map[string][]BrowserEntry{"": {}},
+		pages:    make(map[BrowserQuery]BrowserPage),
+	}
 	for _, file := range files {
 		parts := strings.Split(file.Name, "/")
 		parent := index.addFolders(parts[:len(parts)-1])
-		index.children[parent] = append(index.children[parent], BrowserEntry{FileInfo: file, Label: parts[len(parts)-1]})
+		index.children[parent] = append(index.children[parent], BrowserEntry{
+			FileInfo: file,
+			Label:    parts[len(parts)-1],
+		})
 	}
 	return index
 }
@@ -64,7 +70,11 @@ func (index *browserIndex) addFolders(parts []string) string {
 		name := strings.Join(parts[:i+1], "/")
 		if _, exists := index.children[name]; !exists {
 			index.children[name] = []BrowserEntry{}
-			index.children[parent] = append(index.children[parent], BrowserEntry{FileInfo: model.FileInfo{Name: name, SizeDisplay: "—"}, Folder: true, Label: parts[i]})
+			index.children[parent] = append(index.children[parent], BrowserEntry{
+				FileInfo: model.FileInfo{Name: name, SizeDisplay: "—"},
+				Folder:   true,
+				Label:    parts[i],
+			})
 		}
 		parent = name
 	}
@@ -76,6 +86,7 @@ func (s *FileService) FileBrowserSnapshot(query BrowserQuery) (BrowserPage, uint
 	if err != nil {
 		return BrowserPage{}, 0, err
 	}
+
 	s.listingMu.Lock()
 	if listing.browser == nil {
 		s.listingMu.Unlock()
@@ -92,6 +103,7 @@ func (s *FileService) FileBrowserSnapshot(query BrowserQuery) (BrowserPage, uint
 			listing.browser = index
 		}
 	}
+
 	index := listing.browser
 	if cached, ok := index.pages[query]; ok {
 		s.listingMu.Unlock()
@@ -110,6 +122,7 @@ func (s *FileService) FileBrowserSnapshot(query BrowserQuery) (BrowserPage, uint
 			directory = ""
 		}
 	}
+
 	keyword := strings.ToLower(strings.TrimSpace(query.Search))
 	entries := []BrowserEntry{}
 	if keyword == "" {
@@ -121,12 +134,14 @@ func (s *FileService) FileBrowserSnapshot(query BrowserQuery) (BrowserPage, uint
 			}
 		}
 	}
+
 	folderCount := 0
 	for _, entry := range entries {
 		if entry.Folder {
 			folderCount++
 		}
 	}
+
 	field, direction, _ := strings.Cut(query.Sort, "_")
 	slices.SortFunc(entries, func(a, b BrowserEntry) int {
 		if a.Folder != b.Folder {
@@ -152,13 +167,23 @@ func (s *FileService) FileBrowserSnapshot(query BrowserQuery) (BrowserPage, uint
 		}
 		return comparison
 	})
+
 	pageSize := max(1, min(query.PageSize, 100))
 	totalPages := max(1, (len(entries)+pageSize-1)/pageSize)
 	page := max(1, min(query.Page, totalPages))
 	start := (page - 1) * pageSize
-	result := BrowserPage{Files: entries[start:min(start+pageSize, len(entries))], Directory: directory,
-		Total: len(entries), FolderCount: folderCount, TotalFiles: len(listing.files), Page: page,
-		PageSize: pageSize, TotalPages: totalPages, TotalSizeDisplay: utils.FormatFileSize(listing.totalSize)}
+	result := BrowserPage{
+		Files:            entries[start:min(start+pageSize, len(entries))],
+		Directory:        directory,
+		Total:            len(entries),
+		FolderCount:      folderCount,
+		TotalFiles:       len(listing.files),
+		Page:             page,
+		PageSize:         pageSize,
+		TotalPages:       totalPages,
+		TotalSizeDisplay: utils.FormatFileSize(listing.totalSize),
+	}
+
 	for i := range result.Files {
 		entry := &result.Files[i]
 		observedID := entry.ObservedID
@@ -170,9 +195,17 @@ func (s *FileService) FileBrowserSnapshot(query BrowserQuery) (BrowserPage, uint
 			}
 		}
 		if observedID != [2]uint64{} {
-			entry.DeleteVersion = s.deleteVersion(listing.deleteRevisions, entry.Name, entry.Folder, entry.Size, entry.ModifiedAt, observedID)
+			entry.DeleteVersion = s.deleteVersion(
+				listing.deleteRevisions,
+				entry.Name,
+				entry.Folder,
+				entry.Size,
+				entry.ModifiedAt,
+				observedID,
+			)
 		}
 	}
+
 	s.listingMu.Lock()
 	if s.listing == listing {
 		// Bound query caches even when users enter many different searches.

@@ -36,7 +36,10 @@ func http3TestCertificate(t *testing.T) (config.TLSSettings, *x509.CertPool) {
 	}
 	dir := t.TempDir()
 	settings := config.TLSSettings{Enabled: true, CertFile: filepath.Join(dir, "server.crt"), KeyFile: filepath.Join(dir, "server.key")}
-	if err := os.WriteFile(settings.CertFile, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: certificate.Certificate[0]}), 0600); err != nil {
+	if err := os.WriteFile(settings.CertFile, pem.EncodeToMemory(&pem.Block{
+		Type:  "CERTIFICATE",
+		Bytes: certificate.Certificate[0],
+	}), 0600); err != nil {
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(settings.KeyFile, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: key}), 0600); err != nil {
@@ -66,8 +69,11 @@ func testHTTP3Transfer(t *testing.T, tcpHost, udpHost string) {
 	}
 	const password = "http3-test-fixture"
 	settings := &config.Settings{
-		Server: config.ServerSettings{Host: tcpHost, TLS: certificate,
-			HTTP3: config.HTTP3Settings{Enabled: true, Host: udpHost, AdvertisedPort: advertisedPort}},
+		Server: config.ServerSettings{
+			Host:  tcpHost,
+			TLS:   certificate,
+			HTTP3: config.HTTP3Settings{Enabled: true, Host: udpHost, AdvertisedPort: advertisedPort},
+		},
 		Storage: config.StorageSettings{DataDir: t.TempDir()},
 		Auth:    config.AuthSettings{Password: password},
 		Logging: config.DefaultLoggingSettings(),
@@ -122,7 +128,11 @@ func testHTTP3Transfer(t *testing.T, tcpHost, udpHost string) {
 	}
 	loopback := net.JoinHostPort("127.0.0.1", port)
 	origin := "https://" + loopback
-	request := func(client *http.Client, method, target, body, contentType, byteRange string, wantStatus, wantProtocol int) (*http.Response, []byte) {
+	request := func(
+		client *http.Client,
+		method, target, body, contentType, byteRange string,
+		wantStatus, wantProtocol int,
+	) (*http.Response, []byte) {
 		t.Helper()
 		req, err := http.NewRequest(method, origin+target, strings.NewReader(body))
 		if err != nil {
@@ -142,12 +152,18 @@ func testHTTP3Transfer(t *testing.T, tcpHost, udpHost string) {
 		defer res.Body.Close()
 		data, err := io.ReadAll(res.Body)
 		if err != nil || res.StatusCode != wantStatus || res.ProtoMajor != wantProtocol {
-			t.Fatalf("%s %s: got %s status %d, want HTTP/%d status %d, read error %v", method, req.URL.Path, res.Proto, res.StatusCode, wantProtocol, wantStatus, err)
+			t.Fatalf("%s %s: got %s status %d, want HTTP/%d status %d, read error %v",
+				method, req.URL.Path, res.Proto, res.StatusCode, wantProtocol, wantStatus, err,
+			)
 		}
 		return res, data
 	}
 	request(h3Client, http.MethodGet, "/api/files", "", "", "", http.StatusUnauthorized, 3)
-	login, _ := request(h2Client, http.MethodPost, "/api/auth/login", `{"password":"`+password+`"}`, "application/json", "", http.StatusOK, 2)
+	login, _ := request(
+		h2Client, http.MethodPost, "/api/auth/login",
+		`{"password":"`+password+`"}`,
+		"application/json", "", http.StatusOK, 2,
+	)
 	wantPort := port
 	if advertisedPort != 0 {
 		wantPort = fmt.Sprint(advertisedPort)
@@ -174,15 +190,27 @@ func testHTTP3Transfer(t *testing.T, tcpHost, udpHost string) {
 		t.Fatal("HTTPS did not set secure session and upload-owner cookies")
 	}
 	const data = "test over both protocols"
-	_, init := request(h3Client, http.MethodPost, "/api/upload/init", fmt.Sprintf(`{"filename":"transfer.txt","total_size":%d}`, len(data)), "application/json", "", http.StatusOK, 3)
+	_, init := request(
+		h3Client, http.MethodPost, "/api/upload/init",
+		fmt.Sprintf(`{"filename":"transfer.txt","total_size":%d}`, len(data)),
+		"application/json", "", http.StatusOK, 3,
+	)
 	var session struct {
 		ID string `json:"session_id"`
 	}
 	if err := json.Unmarshal(init, &session); err != nil || session.ID == "" {
 		t.Fatal("HTTP/3 upload initialization returned no session")
 	}
-	request(h3Client, http.MethodPost, "/api/upload/chunk?session_id="+session.ID+"&chunk_index=0", data, "application/octet-stream", "", http.StatusOK, 3)
-	request(h2Client, http.MethodPost, "/api/upload/complete", fmt.Sprintf(`{"session_id":%q}`, session.ID), "application/json", "", http.StatusOK, 2)
+	request(
+		h3Client, http.MethodPost, "/api/upload/chunk?session_id="+session.ID+"&chunk_index=0",
+		data,
+		"application/octet-stream", "", http.StatusOK, 3,
+	)
+	request(
+		h2Client, http.MethodPost, "/api/upload/complete",
+		fmt.Sprintf(`{"session_id":%q}`, session.ID),
+		"application/json", "", http.StatusOK, 2,
+	)
 	_, downloaded := request(h3Client, http.MethodGet, "/api/files/transfer.txt", "", "", "", http.StatusOK, 3)
 	_, partial := request(h3Client, http.MethodGet, "/api/files/transfer.txt", "", "", "bytes=0-3", http.StatusPartialContent, 3)
 	if string(downloaded) != data || string(partial) != data[:4] {
@@ -237,8 +265,12 @@ func TestHTTP3BindFailurePreservesTemporaryUploads(t *testing.T) {
 	certificate, _ := http3TestCertificate(t)
 	dir := t.TempDir()
 	settings := &config.Settings{
-		Server: config.ServerSettings{Host: "0.0.0.0", Port: udp.LocalAddr().(*net.UDPAddr).Port, TLS: certificate,
-			HTTP3: config.HTTP3Settings{Enabled: true, Host: "127.0.0.1"}},
+		Server: config.ServerSettings{
+			Host:  "0.0.0.0",
+			Port:  udp.LocalAddr().(*net.UDPAddr).Port,
+			TLS:   certificate,
+			HTTP3: config.HTTP3Settings{Enabled: true, Host: "127.0.0.1"},
+		},
 		Storage: config.StorageSettings{DataDir: dir},
 		Logging: config.DefaultLoggingSettings(),
 	}

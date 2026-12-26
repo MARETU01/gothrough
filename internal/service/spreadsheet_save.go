@@ -11,7 +11,12 @@ type SpreadsheetSaveResult struct {
 	Preview *SpreadsheetPreview `json:"preview,omitempty"`
 }
 
-func (s *FileService) SaveSpreadsheetOperation(ctx context.Context, filename, version string, changes []SpreadsheetChange, id string) (*SpreadsheetSaveResult, error) {
+func (s *FileService) SaveSpreadsheetOperation(
+	ctx context.Context,
+	filename, version string,
+	changes []SpreadsheetChange,
+	id string,
+) (*SpreadsheetSaveResult, error) {
 	status, cleanup, err := s.beginSaveOperation("spreadsheet", filename, version, changes, id)
 	if err != nil {
 		return nil, err

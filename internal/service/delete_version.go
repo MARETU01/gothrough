@@ -48,7 +48,14 @@ func (s *FileService) forgetDeleteRevision(name string) {
 // Regular file metadata can detect ordinary external changes. The revision
 // distinguishes service-side replacements even when their metadata is equal.
 // A directory version refers to the directory itself, not its descendants.
-func (s *FileService) deleteVersion(revisions map[string]uint64, name string, folder bool, size int64, modified time.Time, observedID [2]uint64) DeleteVersion {
+func (s *FileService) deleteVersion(
+	revisions map[string]uint64,
+	name string,
+	folder bool,
+	size int64,
+	modified time.Time,
+	observedID [2]uint64,
+) DeleteVersion {
 	key := filepath.ToSlash(name)
 	if folder {
 		size, modified = 0, time.Time{}

@@ -31,7 +31,19 @@ func TestBrowserQueryValidationAndETags(t *testing.T) {
 	if res := read("q=different", first.Header().Get("ETag")); res.Code != 200 {
 		t.Fatal("validator leaked between queries")
 	}
-	for _, query := range []string{"page=0", "page=-1", "page=abc", "page=9999999999999999999999999", "page_size=101", "page_size=-1", "sort=invalid", "dir=../secret", "dir=%2Fabsolute", "dir=a%5Cb", "dir=a%00b"} {
+	for _, query := range []string{
+		"page=0",
+		"page=-1",
+		"page=abc",
+		"page=9999999999999999999999999",
+		"page_size=101",
+		"page_size=-1",
+		"sort=invalid",
+		"dir=../secret",
+		"dir=%2Fabsolute",
+		"dir=a%5Cb",
+		"dir=a%00b",
+	} {
 		if res := read(query, ""); res.Code != 400 {
 			t.Errorf("query %q: got %d", query, res.Code)
 		}

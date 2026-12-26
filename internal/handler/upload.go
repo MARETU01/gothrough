@@ -39,19 +39,28 @@ func (h *UploadHandler) UploadInitForOwner(c *gin.Context, owner context.Context
 		return
 	}
 	if req.Filename == "" || req.TotalSize == nil || *req.TotalSize < 0 || *req.TotalSize > service.MaxUploadSize {
-		c.JSON(http.StatusBadRequest, gin.H{"code": "INVALID_UPLOAD", "error": "缺少 filename 或 total_size"})
+		c.JSON(http.StatusBadRequest, gin.H{
+			"code":  "INVALID_UPLOAD",
+			"error": "缺少 filename 或 total_size",
+		})
 		return
 	}
 
 	session, err := h.files.InitSessionForOwner(model.InitRequest{
-		Filename: req.Filename, RelativePath: req.RelativePath, TotalSize: *req.TotalSize,
+		Filename:     req.Filename,
+		RelativePath: req.RelativePath,
+		TotalSize:    *req.TotalSize,
 	}, owner)
 	if err != nil {
 		uploadError(c, err)
 		return
 	}
 	withUploadSession(c, session.SessionID)
-	logging.FromContext(c.Request.Context()).Info("上传会话已创建", "event", "upload.started", "size_bytes", session.TotalSize, "total_chunks", session.TotalChunks)
+	logging.FromContext(c.Request.Context()).Info("上传会话已创建",
+		"event", "upload.started",
+		"size_bytes", session.TotalSize,
+		"total_chunks", session.TotalChunks,
+	)
 
 	c.JSON(http.StatusOK, gin.H{
 		"session_id":     session.SessionID,
@@ -184,15 +193,28 @@ func (h *UploadHandler) UploadComplete(c *gin.Context) {
 	if started, parseErr := time.Parse(time.RFC3339, session.CreatedAt); parseErr == nil {
 		logging.WithRequestFields(c, "upload_elapsed_ms", max(0, time.Since(started).Milliseconds()))
 	}
-	logging.FromContext(c.Request.Context()).Info("文件上传已完成", "event", "upload.completed", "size_bytes", actualSize)
-	completedResponse(c, model.UploadCompletion{SessionID: sessionID, OriginalFilename: session.OriginalFilename,
-		SavedFilename: finalFilename, Size: actualSize})
+	logging.FromContext(c.Request.Context()).Info("文件上传已完成",
+		"event", "upload.completed",
+		"size_bytes", actualSize,
+	)
+	completedResponse(c, model.UploadCompletion{
+		SessionID:        sessionID,
+		OriginalFilename: session.OriginalFilename,
+		SavedFilename:    finalFilename,
+		Size:             actualSize,
+	})
 }
 
 func completedResponse(c *gin.Context, result model.UploadCompletion) {
 	c.Header("Cache-Control", "no-store")
-	c.JSON(http.StatusOK, gin.H{"session_id": result.SessionID, "original_filename": result.OriginalFilename,
-		"saved_filename": result.SavedFilename, "size": result.Size, "status": "success", "message": "上传完成"})
+	c.JSON(http.StatusOK, gin.H{
+		"session_id":        result.SessionID,
+		"original_filename": result.OriginalFilename,
+		"saved_filename":    result.SavedFilename,
+		"size":              result.Size,
+		"status":            "success",
+		"message":           "上传完成",
+	})
 }
 
 // 取消上传

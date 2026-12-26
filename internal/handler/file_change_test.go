@@ -23,7 +23,11 @@ func TestFileChangeHTTP(t *testing.T) {
 	} {
 		res := post(t, h, "/api/file-change", "application/json", strings.NewReader(tc.body))
 		var result struct{ Code, Name string }
-		if err := json.Unmarshal(res.Body.Bytes(), &result); err != nil || res.Code != tc.status || result.Code != tc.code || (tc.status == 200 && result.Name == "") {
+		if err := json.Unmarshal(res.Body.Bytes(), &result); err != nil ||
+			res.Code != tc.status ||
+			result.Code != tc.code ||
+			(tc.status == 200 &&
+				result.Name == "") {
 			t.Fatalf("%s: %d %s", tc.body, res.Code, res.Body.String())
 		}
 	}

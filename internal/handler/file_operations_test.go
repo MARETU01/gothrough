@@ -60,7 +60,9 @@ func TestManualRefreshDiscoversExternalFilesWithoutChangingUnchangedETags(t *tes
 	if res := get("/api/files", tag); res.Code != 304 {
 		t.Fatal("cache bypassed", res.Code)
 	}
-	if res := get("/api/files?refresh=1", tag); res.Code != 200 || !strings.Contains(res.Body.String(), "external.txt") || res.Header().Get("ETag") == tag {
+	if res := get("/api/files?refresh=1", tag); res.Code != 200 ||
+		!strings.Contains(res.Body.String(), "external.txt") ||
+		res.Header().Get("ETag") == tag {
 		t.Fatal(res.Code, res.Body.String())
 	}
 	if res := get("/api/files?refresh=invalid", ""); res.Code != 400 {
@@ -158,7 +160,14 @@ func TestDefaultFileListUsesBrowserContract(t *testing.T) {
 	h.ServeHTTP(first, httptest.NewRequest("GET", "/api/files", nil))
 	second := httptest.NewRecorder()
 	h.ServeHTTP(second, httptest.NewRequest("GET", "/api/files?view=browser", nil))
-	if first.Code != 200 || second.Code != 200 || first.Body.String() != second.Body.String() || first.Header().Get("ETag") == "" || first.Header().Get("ETag") != second.Header().Get("ETag") {
-		t.Fatalf("default and explicit browser responses differ: %d %s / %d %s", first.Code, first.Body.String(), second.Code, second.Body.String())
+	if first.Code != 200 ||
+		second.Code != 200 ||
+		first.Body.String() != second.Body.String() ||
+		first.Header().Get("ETag") == "" ||
+		first.Header().Get("ETag") != second.Header().Get("ETag") {
+		t.Fatalf("default and explicit browser responses differ: %d %s / %d %s",
+			first.Code, first.Body.String(),
+			second.Code, second.Body.String(),
+		)
 	}
 }

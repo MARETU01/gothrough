@@ -16,5 +16,8 @@ func observedDeleteIdentity(root *os.Root, name string, _ os.FileInfo) [2]uint64
 	if err := syscall.GetFileInformationByHandle(syscall.Handle(file.Fd()), &info); err != nil {
 		return [2]uint64{}
 	}
-	return [2]uint64{uint64(info.VolumeSerialNumber), uint64(info.FileIndexHigh)<<32 | uint64(info.FileIndexLow)}
+	return [2]uint64{
+		uint64(info.VolumeSerialNumber),
+		uint64(info.FileIndexHigh)<<32 | uint64(info.FileIndexLow),
+	}
 }

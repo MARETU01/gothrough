@@ -51,7 +51,10 @@ func (h *FileHandler) EditSpreadsheet(c *gin.Context) {
 			return
 		}
 		if result.Preview != nil {
-			logging.FromContext(c.Request.Context()).Info("工作簿已保存", "event", "file.edited", "relative_path", rel)
+			logging.FromContext(c.Request.Context()).Info("工作簿已保存",
+				"event", "file.edited",
+				"relative_path", rel,
+			)
 		}
 		c.JSON(http.StatusOK, result)
 		return
@@ -61,7 +64,10 @@ func (h *FileHandler) EditSpreadsheet(c *gin.Context) {
 		spreadsheetError(c, err)
 		return
 	}
-	logging.FromContext(c.Request.Context()).Info("工作簿已保存", "event", "file.edited", "relative_path", rel)
+	logging.FromContext(c.Request.Context()).Info("工作簿已保存",
+		"event", "file.edited",
+		"relative_path", rel,
+	)
 	c.JSON(http.StatusOK, preview)
 }
 

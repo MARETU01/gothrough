@@ -49,19 +49,27 @@ type accessSession struct {
 // Sessions are private to this process. Restarting or changing the password
 // revokes them all; logout revokes the individual token immediately.
 type accessAuth struct {
-	enabled   bool
-	password  [32]byte
-	mu        sync.RWMutex // sessions and their upload owners change together
-	sessions  map[string]accessSession
-	owners    map[string]*browserOwner
+	enabled  bool
+	password [32]byte
+
+	mu       sync.RWMutex // sessions and their upload owners change together
+	sessions map[string]accessSession
+	owners   map[string]*browserOwner
+
 	limiterMu sync.Mutex
 	sources   map[string]loginBucket
 	logins    chan struct{}
 }
 
 func newAccessAuth(password string) *accessAuth {
-	return &accessAuth{enabled: password != "", password: sha256.Sum256([]byte(password)), sessions: make(map[string]accessSession),
-		owners: make(map[string]*browserOwner), sources: make(map[string]loginBucket), logins: make(chan struct{}, 32)}
+	return &accessAuth{
+		enabled:  password != "",
+		password: sha256.Sum256([]byte(password)),
+		sessions: make(map[string]accessSession),
+		owners:   make(map[string]*browserOwner),
+		sources:  make(map[string]loginBucket),
+		logins:   make(chan struct{}, 32),
+	}
 }
 
 // Caller supplies a peer IP, or a client IP obtained through explicitly trusted
@@ -164,7 +172,10 @@ func (a *accessAuth) requireSession(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	session, ok := a.session(c)
 	if !ok {
-		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"code": "AUTH_REQUIRED", "error": "请先输入访问口令"})
+		c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{
+			"code":  "AUTH_REQUIRED",
+			"error": "请先输入访问口令",
+		})
 		return
 	}
 	c.Set(uploadOwnerContext, session.owner.ctx)
@@ -179,12 +190,18 @@ func (a *accessAuth) sameOrigin(c *gin.Context) {
 	if origin := c.GetHeader("Origin"); origin != "" {
 		u, err := url.Parse(origin)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host != c.Request.Host {
-			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"code": "ORIGIN_REJECTED", "error": "不允许跨站请求"})
+			c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+				"code":  "ORIGIN_REJECTED",
+				"error": "不允许跨站请求",
+			})
 			return
 		}
 	}
 	if site := c.GetHeader("Sec-Fetch-Site"); site == "cross-site" {
-		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{"code": "ORIGIN_REJECTED", "error": "不允许跨站请求"})
+		c.AbortWithStatusJSON(http.StatusForbidden, gin.H{
+			"code":  "ORIGIN_REJECTED",
+			"error": "不允许跨站请求",
+		})
 	}
 }
 
@@ -209,7 +226,10 @@ func (a *accessAuth) login(c *gin.Context) {
 	}
 	if !a.allowLogin(c.ClientIP(), time.Now()) {
 		c.Header("Retry-After", "3")
-		c.JSON(http.StatusTooManyRequests, gin.H{"code": "AUTH_RATE_LIMITED", "error": "尝试过于频繁，请稍后再试"})
+		c.JSON(http.StatusTooManyRequests, gin.H{
+			"code":  "AUTH_RATE_LIMITED",
+			"error": "尝试过于频繁，请稍后再试",
+		})
 		return
 	}
 	// Bound simultaneous parsing independently from each source's rate budget.
@@ -218,7 +238,10 @@ func (a *accessAuth) login(c *gin.Context) {
 		defer func() { <-a.logins }()
 	default:
 		c.Header("Retry-After", "3")
-		c.JSON(http.StatusTooManyRequests, gin.H{"code": "AUTH_RATE_LIMITED", "error": "尝试过于频繁，请稍后再试"})
+		c.JSON(http.StatusTooManyRequests, gin.H{
+			"code":  "AUTH_RATE_LIMITED",
+			"error": "尝试过于频繁，请稍后再试",
+		})
 		return
 	}
 	var req struct {
@@ -227,7 +250,10 @@ func (a *accessAuth) login(c *gin.Context) {
 	if err := handler.BindLimitedJSON(c, &req, 2048); err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			c.JSON(http.StatusRequestEntityTooLarge, gin.H{"code": "REQUEST_TOO_LARGE", "error": "请求体过大"})
+			c.JSON(http.StatusRequestEntityTooLarge, gin.H{
+				"code":  "REQUEST_TOO_LARGE",
+				"error": "请求体过大",
+			})
 			return
 		}
 		c.JSON(http.StatusBadRequest, gin.H{"code": "INVALID_AUTH_REQUEST", "error": "无效的口令请求"})
@@ -262,7 +288,10 @@ func (a *accessAuth) login(c *gin.Context) {
 	}
 	if full() {
 		a.mu.Unlock()
-		c.JSON(http.StatusServiceUnavailable, gin.H{"code": "AUTH_BUSY", "error": "访问会话已满，请稍后再试"})
+		c.JSON(http.StatusServiceUnavailable, gin.H{
+			"code":  "AUTH_BUSY",
+			"error": "访问会话已满，请稍后再试",
+		})
 		return
 	}
 	if owner == nil {
@@ -280,7 +309,15 @@ func (a *accessAuth) login(c *gin.Context) {
 }
 
 func (a *accessAuth) setCookie(c *gin.Context, name, value string, maxAge int) {
-	http.SetCookie(c.Writer, &http.Cookie{Name: name, Value: value, Path: "/api", MaxAge: maxAge, HttpOnly: true, Secure: c.Request.TLS != nil, SameSite: http.SameSiteStrictMode})
+	http.SetCookie(c.Writer, &http.Cookie{
+		Name:     name,
+		Value:    value,
+		Path:     "/api",
+		MaxAge:   maxAge,
+		HttpOnly: true,
+		Secure:   c.Request.TLS != nil,
+		SameSite: http.SameSiteStrictMode,
+	})
 }
 
 func (a *accessAuth) logout(c *gin.Context) {
