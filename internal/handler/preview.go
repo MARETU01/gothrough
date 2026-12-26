@@ -26,7 +26,8 @@ func servePreview(c *gin.Context, file *os.File, info os.FileInfo) {
 		kind, contentType = "text", "text/plain; charset=utf-8"
 	} else {
 		switch ext {
-		case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".pdf", ".mp3", ".wav", ".ogg", ".oga", ".ogv", ".mp4", ".m4a", ".webm":
+		case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".pdf",
+			".mp3", ".wav", ".ogg", ".oga", ".ogv", ".mp4", ".m4a", ".webm":
 			var head [512]byte
 			n, err := file.ReadAt(head[:], 0)
 			if err != nil && err != io.EOF {

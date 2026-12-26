@@ -85,14 +85,20 @@ func TestBulkHTTPDownloadAndPartialDeletion(t *testing.T) {
 	}
 	response := httptest.NewRecorder()
 	h.ServeHTTP(response, httptest.NewRequest(http.MethodGet, "/api/batch-download?path="+url.QueryEscape("文件.txt")+"&path=dir", nil))
-	if response.Code != 200 || response.Header().Get("Content-Type") != "application/zip" || response.Header().Get("Cache-Control") != "no-store" {
+	if response.Code != 200 ||
+		response.Header().Get("Content-Type") != "application/zip" ||
+		response.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("download: %d %s", response.Code, response.Body.String())
 	}
 	archive, err := zip.NewReader(bytes.NewReader(response.Body.Bytes()), int64(response.Body.Len()))
 	if err != nil || len(archive.File) != 3 {
 		t.Fatalf("archive: %+v %v", archive, err)
 	}
-	request := httptest.NewRequest(http.MethodPost, "/api/batch-delete", strings.NewReader(`{"entries":[{"path":"文件.txt","folder":false},{"path":"dir","folder":true},{"path":"missing.txt","folder":false}]}`))
+	request := httptest.NewRequest(
+		http.MethodPost,
+		"/api/batch-delete",
+		strings.NewReader(`{"entries":[{"path":"文件.txt","folder":false},{"path":"dir","folder":true},{"path":"missing.txt","folder":false}]}`),
+	)
 	request.Header.Set("Content-Type", "application/json")
 	response = httptest.NewRecorder()
 	h.ServeHTTP(response, request)
@@ -107,7 +113,11 @@ func TestBulkHTTPDownloadAndPartialDeletion(t *testing.T) {
 	if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil {
 		t.Fatal(err)
 	}
-	if response.Code != 200 || len(body.Results) != 3 || !body.Results[0].Deleted || !body.Results[1].Deleted || body.Results[2].Code != "FILE_INACCESSIBLE" {
+	if response.Code != 200 ||
+		len(body.Results) != 3 ||
+		!body.Results[0].Deleted ||
+		!body.Results[1].Deleted ||
+		body.Results[2].Code != "FILE_INACCESSIBLE" {
 		t.Fatalf("delete: %d %s", response.Code, response.Body.String())
 	}
 	if strings.Contains(body.Results[2].Error, h.uploadDir) {
@@ -121,9 +131,17 @@ func TestBulkHTTPRejectsInvalidSelectionsBeforeDeleting(t *testing.T) {
 	if err := os.WriteFile(full, []byte("keep"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	for _, body := range []string{`{}`, `{"entries":[]}`, `{"entries":[{"path":"keep.txt"},{"path":"../outside"}]}`, `{"entries":[{"path":"keep.txt"}]} {}`, `{"entries":[{"path":"keep.txt","folders":false}]}`,
-		`{"entries":[{"path":"keep.txt","delete_version":null}]}`, `{"entries":[{"path":"keep.txt","delete_version":""}]}`,
-		`{"entries":[{"path":"keep.txt","delete_version":"wrong"}]}`, strings.Repeat(" ", 512*1024+1)} {
+	for _, body := range []string{
+		`{}`,
+		`{"entries":[]}`,
+		`{"entries":[{"path":"keep.txt"},{"path":"../outside"}]}`,
+		`{"entries":[{"path":"keep.txt"}]} {}`,
+		`{"entries":[{"path":"keep.txt","folders":false}]}`,
+		`{"entries":[{"path":"keep.txt","delete_version":null}]}`,
+		`{"entries":[{"path":"keep.txt","delete_version":""}]}`,
+		`{"entries":[{"path":"keep.txt","delete_version":"wrong"}]}`,
+		strings.Repeat(" ", 512*1024+1),
+	} {
 		req := httptest.NewRequest(http.MethodPost, "/api/batch-delete", strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 		response := httptest.NewRecorder()

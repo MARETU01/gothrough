@@ -67,7 +67,18 @@ func TestSelectionArchivePreservesPathsAndCollapsesOverlap(t *testing.T) {
 func TestSelectionValidationPrecedesAnyDeletion(t *testing.T) {
 	s := testService(t)
 	selectionFiles(t, s)
-	for _, invalid := range []string{"", ".", "..", "../outside", "/root.txt", "one/../root.txt", "one//same.txt", `one\same.txt`, "C:/outside", "one\x00"} {
+	for _, invalid := range []string{
+		"",
+		".",
+		"..",
+		"../outside",
+		"/root.txt",
+		"one/../root.txt",
+		"one//same.txt",
+		`one\same.txt`,
+		"C:/outside",
+		"one\x00",
+	} {
 		entries := []SelectionEntry{{Path: "root.txt"}, {Path: invalid}}
 		if _, err := s.DeleteSelection(context.Background(), entries); !errors.Is(err, ErrSelection) {
 			t.Fatalf("%q: %v", invalid, err)
@@ -90,11 +101,19 @@ func TestSelectionDeletionReportsPartialResultsAndChecksTypes(t *testing.T) {
 	if _, err := s.StorageInfo(); err != nil {
 		t.Fatal(err)
 	}
-	results, err := s.DeleteSelection(context.Background(), []SelectionEntry{{Path: "root.txt"}, {Path: "one", Folder: true}, {Path: "missing.txt"}, {Path: "two/same.txt", Folder: true}})
+	results, err := s.DeleteSelection(context.Background(), []SelectionEntry{
+		{Path: "root.txt"},
+		{Path: "one", Folder: true},
+		{Path: "missing.txt"},
+		{Path: "two/same.txt", Folder: true},
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if results[0].Err != nil || results[1].Err != nil || !errors.Is(results[2].Err, os.ErrNotExist) || !errors.Is(results[3].Err, ErrSelectionChanged) {
+	if results[0].Err != nil ||
+		results[1].Err != nil ||
+		!errors.Is(results[2].Err, os.ErrNotExist) ||
+		!errors.Is(results[3].Err, ErrSelectionChanged) {
 		t.Fatalf("results: %+v", results)
 	}
 	if _, err := os.Stat(filepath.Join(s.uploadDir, "one")); !os.IsNotExist(err) {

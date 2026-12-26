@@ -9,7 +9,11 @@ func TestClipboardImageConfiguration(t *testing.T) {
 	if err != nil || cfg.Clipboard.Image.Enabled || cfg.Clipboard.Image.MaxSizeMB != 2 || cfg.Clipboard.Image.MaxPixels != 20000000 {
 		t.Fatalf("settings: %v %v", cfg, err)
 	}
-	cfg, err = loadSettings(path, dir, dir, envMap(map[string]string{"GOTHROUGH_CLIPBOARD_IMAGE_ENABLED": "true", "GOTHROUGH_CLIPBOARD_IMAGE_MAX_SIZE_MB": "3", "GOTHROUGH_CLIPBOARD_IMAGE_MAX_PIXELS": "1234"}))
+	cfg, err = loadSettings(path, dir, dir, envMap(map[string]string{
+		"GOTHROUGH_CLIPBOARD_IMAGE_ENABLED":     "true",
+		"GOTHROUGH_CLIPBOARD_IMAGE_MAX_SIZE_MB": "3",
+		"GOTHROUGH_CLIPBOARD_IMAGE_MAX_PIXELS":  "1234",
+	}))
 	if err != nil || !cfg.Clipboard.Image.Enabled || cfg.Clipboard.Image.MaxSizeMB != 3 || cfg.Clipboard.Image.MaxPixels != 1234 {
 		t.Fatalf("override: %v %v", cfg, err)
 	}

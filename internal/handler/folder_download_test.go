@@ -58,7 +58,13 @@ func TestFolderDownloadZIP(t *testing.T) {
 		prefix := folder
 		expected := map[string]string{prefix + "/": "", prefix + "/a.txt": "hello"}
 		if folder == "照片" {
-			expected = map[string]string{"照片/": "", "照片/旅行/": "", "照片/旅行/a.txt": "hello", "照片/空文件.txt": "", "照片/空目录/": ""}
+			expected = map[string]string{
+				"照片/":         "",
+				"照片/旅行/":      "",
+				"照片/旅行/a.txt": "hello",
+				"照片/空文件.txt":  "",
+				"照片/空目录/":     "",
+			}
 		}
 		if len(got) != len(expected) {
 			t.Fatalf("entries: %#v", got)

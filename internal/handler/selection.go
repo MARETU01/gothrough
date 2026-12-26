@@ -41,7 +41,11 @@ func (h *FileHandler) DeleteSelection(c *gin.Context) {
 		_ = c.Error(entry.Err)
 		_, response[i].Code, response[i].Error = selectionErrorDetails(entry.Err)
 	}
-	logging.FromContext(c.Request.Context()).Info("批量删除已处理", "event", "files.batch_deleted", "requested", len(results), "deleted", deleted)
+	logging.FromContext(c.Request.Context()).Info("批量删除已处理",
+		"event", "files.batch_deleted",
+		"requested", len(results),
+		"deleted", deleted,
+	)
 	c.Header("Cache-Control", "no-store")
 	c.JSON(http.StatusOK, gin.H{"results": response})
 }
@@ -83,7 +87,10 @@ func (h *FileHandler) DownloadSelection(c *gin.Context) {
 	c.Header("Content-Type", "application/zip")
 	c.Header("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": "files.zip"}))
 	if err := archive.WriteZIP(c.Request.Context(), c.Writer); err != nil {
-		logging.FromContext(c.Request.Context()).Error("ZIP download interrupted", "event", "files.batch_download_failed", "error", err)
+		logging.FromContext(c.Request.Context()).Error("ZIP download interrupted",
+			"event", "files.batch_download_failed",
+			"error", err,
+		)
 		panic(http.ErrAbortHandler)
 	}
 }

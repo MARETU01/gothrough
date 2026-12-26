@@ -118,6 +118,7 @@ func validateSpreadsheetArchive(ctx context.Context, data []byte) error {
 		return ErrSpreadsheetLimit
 	}
 	var total uint64
+
 	seen := make(map[string]bool)
 	validatedSheets := make(map[string]bool)
 	var sheetTargets []string
@@ -126,7 +127,10 @@ func validateSpreadsheetArchive(ctx context.Context, data []byte) error {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
-		if strings.Contains(entry.Name, "\\") || strings.HasPrefix(entry.Name, "/") || path.Clean(strings.TrimSuffix(entry.Name, "/")) != strings.TrimSuffix(entry.Name, "/") || strings.HasPrefix(entry.Name, "../") {
+		if strings.Contains(entry.Name, "\\") ||
+			strings.HasPrefix(entry.Name, "/") ||
+			path.Clean(strings.TrimSuffix(entry.Name, "/")) != strings.TrimSuffix(entry.Name, "/") ||
+			strings.HasPrefix(entry.Name, "../") {
 			return ErrSpreadsheet
 		}
 		key := strings.ToLower(entry.Name)
@@ -266,7 +270,10 @@ func openSpreadsheet(ctx context.Context, data []byte) (*excelize.File, error) {
 	if err := validateSpreadsheetArchive(ctx, data); err != nil {
 		return nil, err
 	}
-	book, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{UnzipSizeLimit: maxSpreadsheetUnzip, UnzipXMLSizeLimit: maxSpreadsheetUnzip})
+	book, err := excelize.OpenReader(bytes.NewReader(data), excelize.Options{
+		UnzipSizeLimit:    maxSpreadsheetUnzip,
+		UnzipXMLSizeLimit: maxSpreadsheetUnzip,
+	})
 	if err != nil {
 		return nil, ErrSpreadsheet
 	}
@@ -304,7 +311,8 @@ func spreadsheetProtected(ctx context.Context, data []byte) bool {
 				protected = err != io.EOF
 				break
 			}
-			if start, ok := token.(xml.StartElement); ok && (start.Name.Local == "sheetProtection" || start.Name.Local == "workbookProtection") {
+			if start, ok := token.(xml.StartElement); ok &&
+				(start.Name.Local == "sheetProtection" || start.Name.Local == "workbookProtection") {
 				protected = true
 				break
 			}
@@ -327,11 +335,22 @@ func spreadsheetProtected(ctx context.Context, data []byte) bool {
 	return false
 }
 
-func spreadsheetSnapshot(ctx context.Context, book *excelize.File, version string, protected bool) (*SpreadsheetPreview, error) {
-	result := &SpreadsheetPreview{Kind: "spreadsheet", MimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", Version: version, Sheets: []SpreadsheetSheet{}}
+func spreadsheetSnapshot(
+	ctx context.Context,
+	book *excelize.File,
+	version string,
+	protected bool,
+) (*SpreadsheetPreview, error) {
+	result := &SpreadsheetPreview{
+		Kind:     "spreadsheet",
+		MimeType: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+		Version:  version,
+		Sheets:   []SpreadsheetSheet{},
+	}
 	if len(book.GetSheetList()) > 20 {
 		return nil, ErrSpreadsheetLimit
 	}
+
 	textBytes := 0
 	gridCells := 0
 	for _, name := range book.GetSheetList() {
@@ -357,7 +376,12 @@ func spreadsheetSnapshot(ctx context.Context, book *excelize.File, version strin
 		if err != nil {
 			return nil, ErrSpreadsheet
 		}
-		sheet := SpreadsheetSheet{Name: name, Rows: len(rows), ReadOnly: len(merges) > 0 || protected, Cells: make(map[string]SpreadsheetCell)}
+		sheet := SpreadsheetSheet{
+			Name:     name,
+			Rows:     len(rows),
+			ReadOnly: len(merges) > 0 || protected,
+			Cells:    make(map[string]SpreadsheetCell),
+		}
 		for r, row := range rows {
 			if err := ctx.Err(); err != nil {
 				return nil, err
@@ -431,11 +455,20 @@ func (s *FileService) PreviewSpreadsheet(ctx context.Context, filename string) (
 	return spreadsheetSnapshot(ctx, book, TextVersion(data), spreadsheetProtected(ctx, data))
 }
 
-func (s *FileService) SaveSpreadsheet(ctx context.Context, filename, version string, changes []SpreadsheetChange) (*SpreadsheetPreview, error) {
+func (s *FileService) SaveSpreadsheet(
+	ctx context.Context,
+	filename, version string,
+	changes []SpreadsheetChange,
+) (*SpreadsheetPreview, error) {
 	return s.saveSpreadsheet(ctx, filename, version, changes, "")
 }
 
-func (s *FileService) saveSpreadsheet(ctx context.Context, filename, version string, changes []SpreadsheetChange, operationID string) (*SpreadsheetPreview, error) {
+func (s *FileService) saveSpreadsheet(
+	ctx context.Context,
+	filename, version string,
+	changes []SpreadsheetChange,
+	operationID string,
+) (*SpreadsheetPreview, error) {
 	if version == "" {
 		return nil, ErrTextConflict
 	}
@@ -463,6 +496,7 @@ func (s *FileService) saveSpreadsheet(ctx context.Context, filename, version str
 	if err != nil {
 		return nil, err
 	}
+
 	sheets := make(map[string]SpreadsheetSheet)
 	for _, sheet := range snapshot.Sheets {
 		sheets[sheet.Name] = sheet
@@ -475,10 +509,19 @@ func (s *FileService) saveSpreadsheet(ctx context.Context, filename, version str
 		sheet, ok := sheets[change.Sheet]
 		key := change.Sheet + "\x00" + change.Cell
 		_, _, valid := spreadsheetCoordinate(change.Cell)
-		if !ok || !valid || sheet.ReadOnly || sheet.Cells[change.Cell].Type == "readonly" || seen[key] || !utf8.ValidString(change.Value) || strings.IndexFunc(change.Value, func(r rune) bool { return r < 32 && r != '\t' && r != '\n' && r != '\r' }) >= 0 || len(change.Value) > 16384 {
+		if !ok || !valid ||
+			sheet.ReadOnly ||
+			sheet.Cells[change.Cell].Type == "readonly" ||
+			seen[key] ||
+			!utf8.ValidString(change.Value) ||
+			strings.IndexFunc(change.Value, func(r rune) bool {
+				return r < 32 && r != '\t' && r != '\n' && r != '\r'
+			}) >= 0 ||
+			len(change.Value) > 16384 {
 			return nil, ErrSpreadsheetChange
 		}
 		seen[key] = true
+
 		switch change.Type {
 		case "text":
 			err = book.SetCellStr(change.Sheet, change.Cell, change.Value)
@@ -512,7 +555,10 @@ func (s *FileService) saveSpreadsheet(ctx context.Context, filename, version str
 		}
 	}
 	fullCalc := true
-	if err := book.SetCalcProps(&excelize.CalcPropsOptions{FullCalcOnLoad: &fullCalc, ForceFullCalc: &fullCalc}); err != nil {
+	if err := book.SetCalcProps(&excelize.CalcPropsOptions{
+		FullCalcOnLoad: &fullCalc,
+		ForceFullCalc:  &fullCalc,
+	}); err != nil {
 		return nil, ErrSpreadsheet
 	}
 	buffer, err := book.WriteToBuffer()
@@ -541,7 +587,12 @@ func (s *FileService) saveSpreadsheet(ctx context.Context, filename, version str
 
 // Parsing/serialization runs outside mutation locks. Recheck the original under
 // the shared coordinator before publication; never recreate a deleted workbook.
-func (s *FileService) replaceSpreadsheet(ctx context.Context, filename, version string, updated []byte, operationIDs ...string) error {
+func (s *FileService) replaceSpreadsheet(
+	ctx context.Context,
+	filename, version string,
+	updated []byte,
+	operationIDs ...string,
+) error {
 	rel := s.RelativePath(filename)
 	if rel == "" {
 		return ErrFileInaccessible

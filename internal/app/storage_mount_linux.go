@@ -31,7 +31,8 @@ func storageMountID(root *os.Root) (uint64, error) {
 	}
 	defer f.Close()
 	var stat unix.Statx_t
-	if err := unix.Statx(int(f.Fd()), "", unix.AT_EMPTY_PATH, unix.STATX_MNT_ID, &stat); err == nil && stat.Mask&unix.STATX_MNT_ID != 0 {
+	if err := unix.Statx(int(f.Fd()), "", unix.AT_EMPTY_PATH, unix.STATX_MNT_ID, &stat); err == nil &&
+		stat.Mask&unix.STATX_MNT_ID != 0 {
 		return stat.Mnt_id, nil
 	}
 	// Older Linux kernels can expose the mount ID through this open descriptor.

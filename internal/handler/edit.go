@@ -65,7 +65,10 @@ func (h *FileHandler) EditText(c *gin.Context) {
 		}
 		return
 	}
-	logging.FromContext(c.Request.Context()).Info("文本文件已保存", "event", "file.edited", "relative_path", rel)
+	logging.FromContext(c.Request.Context()).Info("文本文件已保存",
+		"event", "file.edited",
+		"relative_path", rel,
+	)
 	if operation != nil {
 		c.JSON(200, operation)
 		return

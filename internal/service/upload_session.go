@@ -27,7 +27,13 @@ var (
 	ErrPathConflict  = errors.New("上传路径与已有文件或目录冲突")
 	ErrBusy          = errors.New("服务器上传繁忙，请稍后重试")
 	ErrMissingChunks = errors.New("缺少分块")
-	transferBuffers  = sync.Pool{New: func() any { b := make([]byte, 256*1024); return &b }}
+
+	transferBuffers = sync.Pool{
+		New: func() any {
+			b := make([]byte, 256*1024)
+			return &b
+		},
+	}
 )
 
 type transferSession struct {
@@ -67,6 +73,7 @@ func (s *FileService) InitSessionForOwner(req model.InitRequest, owner context.C
 	if req.TotalSize < 0 || req.TotalSize > MaxUploadSize || req.Filename == "" {
 		return nil, ErrChunk
 	}
+
 	safeName := utils.SanitizeFilenameKeepUnicode(req.Filename, utils.MaxFilenameBytes)
 	if safeName == "" {
 		safeName = "upload_" + uuid.NewV7().String()
@@ -89,6 +96,7 @@ func (s *FileService) InitSessionForOwner(req model.InitRequest, owner context.C
 	if s.deletionOverlaps(safeName) {
 		return nil, ErrPathDeleting
 	}
+
 	committed := false
 	defer func() {
 		if !committed {
@@ -106,6 +114,7 @@ func (s *FileService) InitSessionForOwner(req model.InitRequest, owner context.C
 	if err := s.prepareParent(safeName); err != nil {
 		return nil, err
 	}
+
 	root, err := s.openUploadRoot()
 	if err != nil {
 		return nil, err
@@ -122,6 +131,7 @@ func (s *FileService) InitSessionForOwner(req model.InitRequest, owner context.C
 		}
 		name = conflictName(safeName)
 	}
+
 	if s.tempRoot == nil {
 		if err := os.MkdirAll(s.tempDir, 0700); err != nil {
 			return nil, utils.StorageError("创建临时上传目录失败", err)
@@ -160,25 +170,48 @@ func (s *FileService) InitSessionForOwner(req model.InitRequest, owner context.C
 	f, err := directory.OpenFile("payload", os.O_CREATE|os.O_EXCL|os.O_RDWR, 0600)
 	if err != nil {
 		cleanupErr := temp.Remove(id)
-		return nil, errors.Join(utils.StorageError("创建上传临时文件失败", err), utils.StorageError("清理失败的上传会话失败", cleanupErr))
+		return nil, errors.Join(
+			utils.StorageError("创建上传临时文件失败", err),
+			utils.StorageError("清理失败的上传会话失败", cleanupErr),
+		)
 	}
+
 	// No full-file preallocation; capacity is checked but not reserved.
 	chunkSize := int64(ChunkSize)
 	chunks := int(req.TotalSize / chunkSize)
 	if req.TotalSize%chunkSize != 0 {
 		chunks++
 	}
-	entry := &transferSession{file: f, directory: directoryInfo, owner: owner, touched: time.Now(), info: model.UploadSession{
-		SessionID: id, OriginalFilename: req.Filename, FinalFilename: name, TotalSize: req.TotalSize,
-		ChunkSize: chunkSize, TotalChunks: chunks, ChunksDir: dir,
-		CreatedAt: time.Now().Format(time.RFC3339), ReceivedChunks: []int{}, ReceivedSet: make(map[int]bool),
-	}}
+
+	entry := &transferSession{
+		file:      f,
+		directory: directoryInfo,
+		owner:     owner,
+		touched:   time.Now(),
+		info: model.UploadSession{
+			SessionID:        id,
+			OriginalFilename: req.Filename,
+			FinalFilename:    name,
+			TotalSize:        req.TotalSize,
+			ChunkSize:        chunkSize,
+			TotalChunks:      chunks,
+			ChunksDir:        dir,
+			CreatedAt:        time.Now().Format(time.RFC3339),
+			ReceivedChunks:   []int{},
+			ReceivedSet:      make(map[int]bool),
+		},
+	}
+
 	s.names[nameKey(name)] = true
 	s.sessions[id] = entry
 	if owner != nil {
 		entry.stopOwner = context.AfterFunc(owner, func() {
 			if err := s.CancelSession(id); err != nil && !errors.Is(err, ErrSession) {
-				slog.Warn("退出后关闭上传会话失败", "event", "upload.logout_cleanup_failed", "session_id", id, "error", err)
+				slog.Warn("退出后关闭上传会话失败",
+					"event", "upload.logout_cleanup_failed",
+					"session_id", id,
+					"error", err,
+				)
 			}
 		})
 	}
@@ -404,7 +437,13 @@ func (s *FileService) CompleteSession(id string) (string, int64, error) {
 				s.listingMu.Unlock()
 				return ErrSession
 			}
-			err := utils.LinkBetweenDirectories(entry.file, source, parent, "payload", filepath.Base(filepath.FromSlash(entry.info.FinalFilename)))
+			err := utils.LinkBetweenDirectories(
+				entry.file,
+				source,
+				parent,
+				"payload",
+				filepath.Base(filepath.FromSlash(entry.info.FinalFilename)),
+			)
 			if err == nil {
 				s.recordPublication(entry.info.FinalFilename)
 			}
@@ -422,11 +461,20 @@ func (s *FileService) CompleteSession(id string) (string, int64, error) {
 	if err != nil {
 		return "", 0, utils.StorageError("发布上传文件失败", err)
 	}
-	entry.result = &model.UploadCompletion{SessionID: id, OriginalFilename: entry.info.OriginalFilename,
-		SavedFilename: entry.info.FinalFilename, Size: stat.Size(), CreatedAt: entry.info.CreatedAt}
+	entry.result = &model.UploadCompletion{
+		SessionID:        id,
+		OriginalFilename: entry.info.OriginalFilename,
+		SavedFilename:    entry.info.FinalFilename,
+		Size:             stat.Size(),
+		CreatedAt:        entry.info.CreatedAt,
+	}
 	s.rememberCompletion(*entry.result)
 	if err := s.closeSessionLocked(entry); err != nil {
-		slog.Warn("关闭已发布的上传文件失败", "event", "upload.close_failed", "session_id", id, "error", err)
+		slog.Warn("关闭已发布的上传文件失败",
+			"event", "upload.close_failed",
+			"session_id", id,
+			"error", err,
+		)
 	}
 	return entry.info.FinalFilename, stat.Size(), nil
 }
@@ -439,7 +487,11 @@ func (s *FileService) remove(entry *transferSession) {
 	s.mu.Unlock()
 	if err := s.removeSessionDirectory(entry); err != nil {
 		// The published file is already durable; stale temporary files are removed at startup.
-		slog.Warn("清理上传临时文件失败", "event", "upload.cleanup_failed", "session_id", entry.info.SessionID, "error", err)
+		slog.Warn("清理上传临时文件失败",
+			"event", "upload.cleanup_failed",
+			"session_id", entry.info.SessionID,
+			"error", err,
+		)
 	}
 }
 
@@ -512,13 +564,24 @@ func (s *FileService) ExpireIdle(age time.Duration) {
 		entry.mu.Unlock()
 		if stale && !entry.closed {
 			if err := s.closeSessionLocked(entry); err != nil {
-				slog.Warn("关闭过期上传文件失败", "event", "upload.close_failed", "session_id", entry.info.SessionID, "error", err)
+				slog.Warn("关闭过期上传文件失败",
+					"event", "upload.close_failed",
+					"session_id", entry.info.SessionID,
+					"error", err,
+				)
 			}
-			slog.Info("过期上传会话已清理", "event", "upload.expired", "session_id", entry.info.SessionID, "size_bytes", entry.info.TotalSize)
+			slog.Info("过期上传会话已清理",
+				"event", "upload.expired",
+				"session_id", entry.info.SessionID,
+				"size_bytes", entry.info.TotalSize,
+			)
 		}
 		entry.lifecycle.Unlock()
 	}
-	slog.Debug("闲置上传会话检查完成", "event", "upload.cleanup_scan", "sessions", len(entries))
+	slog.Debug("闲置上传会话检查完成",
+		"event", "upload.cleanup_scan",
+		"sessions", len(entries),
+	)
 }
 
 func (s *FileService) Close() {
@@ -532,13 +595,20 @@ func (s *FileService) Close() {
 	for _, id := range ids {
 		if err := s.CancelSession(id); err != nil {
 			if !errors.Is(err, ErrSession) {
-				slog.Warn("关闭上传会话失败", "event", "upload.shutdown_cleanup_failed", "session_id", id, "error", err)
+				slog.Warn("关闭上传会话失败",
+					"event", "upload.shutdown_cleanup_failed",
+					"session_id", id,
+					"error", err,
+				)
 			}
 		} else {
 			closed++
 		}
 	}
 	if closed > 0 {
-		slog.Info("服务关闭时已释放上传会话", "event", "upload.shutdown_cleanup", "sessions", closed)
+		slog.Info("服务关闭时已释放上传会话",
+			"event", "upload.shutdown_cleanup",
+			"sessions", closed,
+		)
 	}
 }

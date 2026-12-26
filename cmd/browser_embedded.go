@@ -38,7 +38,11 @@ func openBrowser(ctx context.Context, protocol, host string, port int) {
 		return
 	}
 	if err := cmd.Start(); err != nil {
-		slog.Warn("无法自动打开浏览器", "event", "server.browser_open_failed", "url", address, "error", err)
+		slog.Warn("无法自动打开浏览器",
+			"event", "server.browser_open_failed",
+			"url", address,
+			"error", err,
+		)
 		return
 	}
 	go func() { _ = cmd.Wait() }()

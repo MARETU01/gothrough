@@ -18,11 +18,19 @@ func TestUploadParentConflictsAreRejectedBeforeTransfer(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(s.uploadDir, "existing"), []byte("keep"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.InitSession(model.InitRequest{Filename: "child.txt", RelativePath: "existing/child.txt", TotalSize: 4}); !errors.Is(err, ErrPathConflict) {
+	if _, err := s.InitSession(model.InitRequest{
+		Filename:     "child.txt",
+		RelativePath: "existing/child.txt",
+		TotalSize:    4,
+	}); !errors.Is(err, ErrPathConflict) {
 		t.Fatalf("existing parent: %v", err)
 	}
 	pending := smallSession(t, s, "pending", 4)
-	if _, err := s.InitSession(model.InitRequest{Filename: "child.txt", RelativePath: "pending/child.txt", TotalSize: 4}); !errors.Is(err, ErrPathConflict) {
+	if _, err := s.InitSession(model.InitRequest{
+		Filename:     "child.txt",
+		RelativePath: "pending/child.txt",
+		TotalSize:    4,
+	}); !errors.Is(err, ErrPathConflict) {
 		t.Fatalf("reserved parent: %v", err)
 	}
 	if len(s.sessions) != 1 {
@@ -31,7 +39,11 @@ func TestUploadParentConflictsAreRejectedBeforeTransfer(t *testing.T) {
 	if err := s.CancelSession(pending.SessionID); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.InitSession(model.InitRequest{Filename: "child.txt", RelativePath: "pending/child.txt", TotalSize: 4}); err != nil {
+	if _, err := s.InitSession(model.InitRequest{
+		Filename:     "child.txt",
+		RelativePath: "pending/child.txt",
+		TotalSize:    4,
+	}); err != nil {
 		t.Fatalf("cancelled reservation not released: %v", err)
 	}
 	data, err := os.ReadFile(filepath.Join(s.uploadDir, "existing"))

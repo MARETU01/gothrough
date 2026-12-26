@@ -29,7 +29,11 @@ type SaveOperationStatus struct {
 
 // Text and spreadsheet saves share bounded receipts and the mutation lock.
 // Operation kind, path, original version, and payload are all bound to the ID.
-func (s *FileService) beginSaveOperation(kind, filename, version string, payload any, id string) (SaveOperationStatus, func(), error) {
+func (s *FileService) beginSaveOperation(
+	kind, filename, version string,
+	payload any,
+	id string,
+) (SaveOperationStatus, func(), error) {
 	parsed, err := uuid.Parse(id)
 	if err != nil || parsed.String() != id {
 		return SaveOperationStatus{}, nil, ErrSaveOperation

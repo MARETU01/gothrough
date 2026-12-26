@@ -42,7 +42,11 @@ func New(settings config.LoggingSettings, console io.Writer) (*slog.Logger, io.C
 		if err != nil {
 			return nil, nil, err
 		}
-		both := &consoleAndFile{console: console, file: file, fallback: slog.New(makeHandler(console, slog.LevelError))}
+		both := &consoleAndFile{
+			console:  console,
+			file:     file,
+			fallback: slog.New(makeHandler(console, slog.LevelError)),
+		}
 		out, closer = both, both
 	}
 	return slog.New(makeHandler(out, level)), closer, nil
@@ -66,7 +70,10 @@ func (w *consoleAndFile) Write(data []byte) (int, error) {
 	}
 	if fileErr != nil {
 		if !w.reported {
-			w.fallback.Error("日志文件写入失败，日志仍输出到控制台", "event", "logging.file_failed", "error", fileErr)
+			w.fallback.Error("日志文件写入失败，日志仍输出到控制台",
+				"event", "logging.file_failed",
+				"error", fileErr,
+			)
 		}
 		w.reported = true
 	} else {

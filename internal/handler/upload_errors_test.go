@@ -80,7 +80,10 @@ func TestInternalErrorLoggingKeepsCauseAndRequestID(t *testing.T) {
 	if err := json.Unmarshal(output.Bytes(), &record); err != nil {
 		t.Fatal(err)
 	}
-	if record.Error != cause.Error() || record.RequestID == "" || record.RequestID != res.Header().Get("X-Request-ID") || record.Level != "ERROR" {
+	if record.Error != cause.Error() ||
+		record.RequestID == "" ||
+		record.RequestID != res.Header().Get("X-Request-ID") ||
+		record.Level != "ERROR" {
 		t.Fatalf("missing diagnostic context: %s", output.String())
 	}
 }

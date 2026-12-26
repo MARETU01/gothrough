@@ -16,7 +16,13 @@ func (h *ClipboardHandler) ImageConfig(c *gin.Context) {
 func (h *ClipboardHandler) CreateImage(c *gin.Context) {
 	c.Header("Cache-Control", "no-store")
 	if !h.service.ImageSettings().Enabled {
-		respondError(c, service.ErrClipboardImageDisabled, http.StatusForbidden, "IMAGE_DISABLED", service.ErrClipboardImageDisabled.Error())
+		respondError(
+			c,
+			service.ErrClipboardImageDisabled,
+			http.StatusForbidden,
+			"IMAGE_DISABLED",
+			service.ErrClipboardImageDisabled.Error(),
+		)
 		return
 	}
 	c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, int64(h.service.ImageSettings().MaxSizeMB)*1024*1024+65536)
@@ -46,7 +52,11 @@ func (h *ClipboardHandler) CreateImage(c *gin.Context) {
 		clipboardImageFailure(c, err)
 		return
 	}
-	logging.FromContext(c.Request.Context()).Info("剪贴板图片已发布", "event", "clipboard.image_created", "entry_id", entry.ID, "size_bytes", entry.Image.Size)
+	logging.FromContext(c.Request.Context()).Info("剪贴板图片已发布",
+		"event", "clipboard.image_created",
+		"entry_id", entry.ID,
+		"size_bytes", entry.Image.Size,
+	)
 	c.JSON(http.StatusCreated, entry)
 }
 

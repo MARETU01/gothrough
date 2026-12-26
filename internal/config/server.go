@@ -81,16 +81,23 @@ func Load(path string) (*Settings, error) {
 }
 
 func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) (*Settings, error) {
-	cfg := &Settings{Server: ServerSettings{Host: "0.0.0.0", Port: 9815, OpenBrowser: true}, Source: "内置默认值"}
+	cfg := &Settings{
+		Server: ServerSettings{Host: "0.0.0.0", Port: 9815, OpenBrowser: true},
+		Source: "内置默认值",
+	}
 	cfg.Storage.DataDir = exeDir
 	cfg.Logging = DefaultLoggingSettings()
 	cfg.Clipboard.Image = DefaultClipboardImageSettings()
+
 	if path == "" {
 		path, _ = lookup("GOTHROUGH_CONFIG")
 	}
 	explicit := path != ""
 	if !explicit {
-		for _, candidate := range []string{filepath.Join(exeDir, "config", "config.yaml"), filepath.Join(cwd, "config", "config.yaml")} {
+		for _, candidate := range []string{
+			filepath.Join(exeDir, "config", "config.yaml"),
+			filepath.Join(cwd, "config", "config.yaml"),
+		} {
 			_, err := os.Stat(candidate)
 			if err == nil {
 				path = candidate
@@ -101,6 +108,7 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 			}
 		}
 	}
+
 	base := cwd
 	if path != "" {
 		if !filepath.IsAbs(path) {
@@ -122,16 +130,19 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 		cfg.Source = path
 		base = filepath.Dir(path)
 	}
+
 	if value, ok := lookup("GOTHROUGH_HOST"); ok {
 		cfg.Server.Host = value
 	}
 	if value, ok := lookup("GOTHROUGH_HTTP3_HOST"); ok {
 		cfg.Server.HTTP3.Host = value
 	}
+
 	if value, ok := lookup("GOTHROUGH_ACCESS_PASSWORD"); ok {
 		cfg.Auth.Password = value
 	}
-	if cfg.Auth.Password != "" && (len(cfg.Auth.Password) < 8 || len(cfg.Auth.Password) > 256 || strings.TrimSpace(cfg.Auth.Password) == "") {
+	if cfg.Auth.Password != "" &&
+		(len(cfg.Auth.Password) < 8 || len(cfg.Auth.Password) > 256 || strings.TrimSpace(cfg.Auth.Password) == "") {
 		return nil, fmt.Errorf("访问口令必须为 8 到 256 字节，或留空以关闭验证")
 	}
 	for _, proxy := range cfg.Auth.TrustedProxies {
@@ -141,6 +152,7 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 			}
 		}
 	}
+
 	if value, ok := lookup("GOTHROUGH_PORT"); ok {
 		port, err := strconv.Atoi(value)
 		if err != nil {
@@ -148,6 +160,7 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 		}
 		cfg.Server.Port = port
 	}
+
 	if value, ok := lookup("GOTHROUGH_TLS_ENABLED"); ok {
 		enabled, err := strconv.ParseBool(value)
 		if err != nil {
@@ -161,6 +174,7 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 	if value, ok := lookup("GOTHROUGH_TLS_KEY_FILE"); ok {
 		cfg.Server.TLS.KeyFile = value
 	}
+
 	if value, ok := lookup("GOTHROUGH_DATA_DIR"); ok {
 		cfg.Storage.DataDir = value
 	}
@@ -171,25 +185,30 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 		cfg.Storage.DataDir = filepath.Join(base, cfg.Storage.DataDir)
 	}
 	cfg.Storage.DataDir = filepath.Clean(cfg.Storage.DataDir)
+
 	for _, binding := range []struct {
 		name   string
 		target *string
 	}{
-		{"GOTHROUGH_LOG_LEVEL", &cfg.Logging.Level}, {"GOTHROUGH_LOG_FORMAT", &cfg.Logging.Format},
+		{"GOTHROUGH_LOG_LEVEL", &cfg.Logging.Level},
+		{"GOTHROUGH_LOG_FORMAT", &cfg.Logging.Format},
 		{"GOTHROUGH_LOG_FILE_PATH", &cfg.Logging.File.Path},
 	} {
 		if value, ok := lookup(binding.name); ok {
 			*binding.target = value
 		}
 	}
+
 	for _, binding := range []struct {
 		name   string
 		target *bool
 	}{
 		{"GOTHROUGH_OPEN_BROWSER", &cfg.Server.OpenBrowser},
 		{"GOTHROUGH_HTTP3_ENABLED", &cfg.Server.HTTP3.Enabled},
-		{"GOTHROUGH_ACCESS_LOG", &cfg.Logging.AccessLog}, {"GOTHROUGH_LOG_POLLING", &cfg.Logging.LogPolling},
-		{"GOTHROUGH_LOG_CHUNKS", &cfg.Logging.LogChunks}, {"GOTHROUGH_LOG_FILE_ENABLED", &cfg.Logging.File.Enabled},
+		{"GOTHROUGH_ACCESS_LOG", &cfg.Logging.AccessLog},
+		{"GOTHROUGH_LOG_POLLING", &cfg.Logging.LogPolling},
+		{"GOTHROUGH_LOG_CHUNKS", &cfg.Logging.LogChunks},
+		{"GOTHROUGH_LOG_FILE_ENABLED", &cfg.Logging.File.Enabled},
 		{"GOTHROUGH_CLIPBOARD_IMAGE_ENABLED", &cfg.Clipboard.Image.Enabled},
 	} {
 		if value, ok := lookup(binding.name); ok {
@@ -200,6 +219,7 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 			*binding.target = parsed
 		}
 	}
+
 	for _, binding := range []struct {
 		name   string
 		target *int
@@ -219,6 +239,7 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 			*binding.target = parsed
 		}
 	}
+
 	cfg.Logging.Level = strings.ToLower(strings.TrimSpace(cfg.Logging.Level))
 	cfg.Logging.Format = strings.ToLower(strings.TrimSpace(cfg.Logging.Format))
 	if err := cfg.Logging.Validate(); err != nil {
@@ -232,10 +253,13 @@ func loadSettings(path, exeDir, cwd string, lookup func(string) (string, bool)) 
 	}
 	if cfg.Logging.File.Enabled {
 		tempDir := filepath.Join(cfg.Storage.DataDir, "temp_uploads")
-		if rel, err := filepath.Rel(tempDir, cfg.Logging.File.Path); err == nil && (rel == "." || (rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)))) {
+		if rel, err := filepath.Rel(tempDir, cfg.Logging.File.Path); err == nil &&
+			(rel == "." ||
+				(rel != ".." && !strings.HasPrefix(rel, ".."+string(os.PathSeparator)))) {
 			return nil, fmt.Errorf("日志文件不能保存在临时上传目录中")
 		}
 	}
+
 	if cfg.Server.Port < 1 || cfg.Server.Port > 65535 {
 		return nil, fmt.Errorf("server.port 必须在 1 到 65535 之间")
 	}

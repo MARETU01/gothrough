@@ -40,7 +40,11 @@ func TestSettingsDefaultsAndDiscovery(t *testing.T) {
 	exeDir := filepath.Join(root, "bin")
 	cwd := filepath.Join(root, "work")
 	cfg, err := loadSettings("", exeDir, cwd, envMap(nil))
-	if err != nil || cfg.Server.Address() != "0.0.0.0:9815" || cfg.Server.TLS.Enabled || !cfg.Server.OpenBrowser || cfg.Server.HTTP3 != (HTTP3Settings{}) {
+	if err != nil ||
+		cfg.Server.Address() != "0.0.0.0:9815" ||
+		cfg.Server.TLS.Enabled ||
+		!cfg.Server.OpenBrowser ||
+		cfg.Server.HTTP3 != (HTTP3Settings{}) {
 		t.Fatalf("defaults: %v %v", cfg, err)
 	}
 	cwdPath := putConfig(t, cwd, "server:\n  port: 9001\n")
@@ -197,7 +201,16 @@ func TestTLSCertificates(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	template := &x509.Certificate{SerialNumber: big.NewInt(1), Subject: pkix.Name{CommonName: "localhost"}, DNSNames: []string{"localhost"}, IPAddresses: []net.IP{net.ParseIP("127.0.0.1")}, NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1),
+		Subject:      pkix.Name{CommonName: "localhost"},
+		DNSNames:     []string{"localhost"},
+		IPAddresses:  []net.IP{net.ParseIP("127.0.0.1")},
+		NotBefore:    time.Now().Add(-time.Hour),
+		NotAfter:     time.Now().Add(time.Hour),
+		KeyUsage:     x509.KeyUsageDigitalSignature,
+		ExtKeyUsage:  []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth},
+	}
 	cert, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {
 		t.Fatal(err)
@@ -213,9 +226,18 @@ func TestTLSCertificates(t *testing.T) {
 		t.Fatal(err)
 	}
 	path := putConfig(t, root, "server:\n  http3:\n    enabled: true\n    advertised_port: 443\n")
-	values := map[string]string{"GOTHROUGH_TLS_ENABLED": "true", "GOTHROUGH_TLS_CERT_FILE": certPath, "GOTHROUGH_TLS_KEY_FILE": keyPath, "GOTHROUGH_PORT": "8443"}
+	values := map[string]string{
+		"GOTHROUGH_TLS_ENABLED":   "true",
+		"GOTHROUGH_TLS_CERT_FILE": certPath,
+		"GOTHROUGH_TLS_KEY_FILE":  keyPath,
+		"GOTHROUGH_PORT":          "8443",
+	}
 	cfg, err := loadSettings(path, root, root, envMap(values))
-	if err != nil || !cfg.Server.TLS.Enabled || cfg.Server.Port != 8443 || !cfg.Server.HTTP3.Enabled || cfg.Server.HTTP3.AdvertisedPort != 443 {
+	if err != nil ||
+		!cfg.Server.TLS.Enabled ||
+		cfg.Server.Port != 8443 ||
+		!cfg.Server.HTTP3.Enabled ||
+		cfg.Server.HTTP3.AdvertisedPort != 443 {
 		t.Fatalf("valid TLS: %v %v", cfg, err)
 	}
 	values["GOTHROUGH_HTTP3_ENABLED"], values["GOTHROUGH_HTTP3_ADVERTISED_PORT"] = "false", "0"

@@ -72,5 +72,10 @@ func (w *downloadWriter) Write(data []byte) (int, error) {
 }
 
 func (w *downloadWriter) WriteString(value string) (int, error) { return w.Write([]byte(value)) }
-func (w *downloadWriter) Flush()                                { w.refresh(); w.ResponseWriter.Flush() }
-func (w *downloadWriter) Unwrap() http.ResponseWriter           { return w.ResponseWriter }
+
+func (w *downloadWriter) Flush() {
+	w.refresh()
+	w.ResponseWriter.Flush()
+}
+
+func (w *downloadWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }

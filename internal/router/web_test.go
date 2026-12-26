@@ -63,7 +63,9 @@ func TestWebPrecompressedAssets(t *testing.T) {
 				req.Header.Set("Accept-Encoding", test.accept)
 				res := httptest.NewRecorder()
 				r.ServeHTTP(res, req)
-				if res.Code != test.status || res.Header().Get("Vary") != "Accept-Encoding" || (res.Header().Get("Content-Encoding") == "gzip") != test.gzip {
+				if res.Code != test.status ||
+					res.Header().Get("Vary") != "Accept-Encoding" ||
+					(res.Header().Get("Content-Encoding") == "gzip") != test.gzip {
 					t.Fatalf("%s: %d %v", method, res.Code, res.Header())
 				}
 				if res.Code != 200 {
@@ -72,7 +74,8 @@ func TestWebPrecompressedAssets(t *testing.T) {
 					}
 					continue
 				}
-				if !strings.Contains(res.Header().Get("Content-Type"), "javascript") || !strings.Contains(res.Header().Get("Cache-Control"), "immutable") {
+				if !strings.Contains(res.Header().Get("Content-Type"), "javascript") ||
+					!strings.Contains(res.Header().Get("Cache-Control"), "immutable") {
 					t.Fatalf("missing asset headers: %v", res.Header())
 				}
 				if method == "HEAD" {
@@ -120,7 +123,9 @@ func TestWebPrecompressedAssets(t *testing.T) {
 			req.Header.Set("Range", test.rangeHeader)
 			res := httptest.NewRecorder()
 			r.ServeHTTP(res, req)
-			if res.Code != test.status || res.Header().Get("Content-Encoding") != test.encoding || !strings.Contains(res.Header().Get("Content-Type"), test.contentType) {
+			if res.Code != test.status ||
+				res.Header().Get("Content-Encoding") != test.encoding ||
+				!strings.Contains(res.Header().Get("Content-Type"), test.contentType) {
 				t.Fatalf("%d %v", res.Code, res.Header())
 			}
 			if res.Code == 206 && !bytes.Equal(res.Body.Bytes(), compressed[:10]) {
@@ -147,7 +152,9 @@ func TestWebRouting(t *testing.T) {
 			t.Run(method+path, func(t *testing.T) {
 				response := httptest.NewRecorder()
 				r.ServeHTTP(response, httptest.NewRequest(method, path, nil))
-				if response.Code != 200 || !strings.Contains(response.Header().Get("Content-Type"), "text/html") || response.Header().Get("Cache-Control") != "no-cache" {
+				if response.Code != 200 ||
+					!strings.Contains(response.Header().Get("Content-Type"), "text/html") ||
+					response.Header().Get("Cache-Control") != "no-cache" {
 					t.Fatalf("bad SPA response: %d %v", response.Code, response.Header())
 				}
 				if method == http.MethodGet && !strings.Contains(response.Body.String(), "GoThrough") {
@@ -159,7 +166,18 @@ func TestWebRouting(t *testing.T) {
 			})
 		}
 	}
-	for _, path := range []string{"/api/missing", "/api/private.txt", "/upload/unknown", "/uploads/unknown", "/delete/unknown", "/assets/missing.js", "/assets/", "/.secret", "/../index.html", "/unknown"} {
+	for _, path := range []string{
+		"/api/missing",
+		"/api/private.txt",
+		"/upload/unknown",
+		"/uploads/unknown",
+		"/delete/unknown",
+		"/assets/missing.js",
+		"/assets/",
+		"/.secret",
+		"/../index.html",
+		"/unknown",
+	} {
 		response := httptest.NewRecorder()
 		r.ServeHTTP(response, httptest.NewRequest(http.MethodGet, path, nil))
 		if response.Code != 404 || strings.Contains(response.Body.String(), "GoThrough") {

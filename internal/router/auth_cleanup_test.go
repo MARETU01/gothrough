@@ -117,7 +117,8 @@ func TestConcurrentAuthCleanup(t *testing.T) {
 			}
 			cookie := w.Result().Cookies()[0]
 			r.ExpireAuth(time.Now())
-			if w := authRequest(r, "GET", "/api/auth/status", "", cookie, "", false); w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"authenticated":true`) {
+			if w := authRequest(r, "GET", "/api/auth/status", "", cookie, "", false); w.Code != http.StatusOK ||
+				!strings.Contains(w.Body.String(), `"authenticated":true`) {
 				t.Error("live session rejected")
 			}
 			if w := authRequest(r, "POST", "/api/auth/logout", "", cookie, "", false); w.Code != http.StatusNoContent {

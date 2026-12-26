@@ -56,7 +56,11 @@ func TestSpreadsheetPreviewAndVersionedSave(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if preview.Version != TextVersion(before) || len(preview.Sheets) != 2 || preview.Sheets[0].Cells["B2"].Raw != "12.5" || preview.Sheets[0].Cells["C3"].Raw != "true" || preview.Sheets[0].Cells["D2"].Type != "readonly" {
+	if preview.Version != TextVersion(before) ||
+		len(preview.Sheets) != 2 ||
+		preview.Sheets[0].Cells["B2"].Raw != "12.5" ||
+		preview.Sheets[0].Cells["C3"].Raw != "true" ||
+		preview.Sheets[0].Cells["D2"].Type != "readonly" {
 		t.Fatalf("preview: %+v", preview)
 	}
 	if _, _, err := s.cachedFiles(); err != nil {
@@ -105,7 +109,9 @@ func TestSpreadsheetPreviewAndVersionedSave(t *testing.T) {
 	if len(entries) != 1 {
 		t.Fatal("temporary files leaked")
 	}
-	if _, err := s.SaveSpreadsheet(context.Background(), "book.xlsx", preview.Version, []SpreadsheetChange{{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "stale"}}); !errors.Is(err, ErrTextConflict) {
+	if _, err := s.SaveSpreadsheet(context.Background(), "book.xlsx", preview.Version, []SpreadsheetChange{
+		{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "stale"},
+	}); !errors.Is(err, ErrTextConflict) {
 		t.Fatalf("stale save: %v", err)
 	}
 }
@@ -124,7 +130,10 @@ func TestSpreadsheetInvalidChangesAreAtomic(t *testing.T) {
 		{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "bad\x01text"},
 		{Sheet: "Sheet1", Cell: "A1", Type: "boolean", Value: "1"},
 	} {
-		_, err := s.SaveSpreadsheet(context.Background(), "book.xlsx", TextVersion(before), []SpreadsheetChange{{Sheet: "预算", Cell: "B1", Type: "text", Value: "must not save"}, change})
+		_, err := s.SaveSpreadsheet(context.Background(), "book.xlsx", TextVersion(before), []SpreadsheetChange{
+			{Sheet: "预算", Cell: "B1", Type: "text", Value: "must not save"},
+			change,
+		})
 		if !errors.Is(err, ErrSpreadsheetChange) {
 			t.Fatalf("%+v: %v", change, err)
 		}
@@ -218,7 +227,9 @@ func TestSpreadsheetBoundsProtectionAndCancellation(t *testing.T) {
 	s := testService(t)
 	original := workbookFixture(t, s)
 	for _, row := range []string{"A1048576", "XFD1"} {
-		data := rewriteWorkbook(t, original, "xl/worksheets/sheet1.xml", func(data []byte) []byte { return bytes.ReplaceAll(data, []byte(`r="A1"`), []byte(`r="`+row+`"`)) })
+		data := rewriteWorkbook(t, original, "xl/worksheets/sheet1.xml", func(data []byte) []byte {
+			return bytes.ReplaceAll(data, []byte(`r="A1"`), []byte(`r="`+row+`"`))
+		})
 		if _, err := openSpreadsheet(context.Background(), data); !errors.Is(err, ErrSpreadsheetLimit) {
 			t.Fatalf("sparse %s: %v", row, err)
 		}
@@ -245,7 +256,9 @@ func TestSpreadsheetBoundsProtectionAndCancellation(t *testing.T) {
 	if !preview.Sheets[0].ReadOnly || !preview.Sheets[1].ReadOnly {
 		t.Fatal("protection bypassed")
 	}
-	if _, err := s.SaveSpreadsheet(context.Background(), "book.xlsx", preview.Version, []SpreadsheetChange{{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "x"}}); !errors.Is(err, ErrSpreadsheetChange) {
+	if _, err := s.SaveSpreadsheet(context.Background(), "book.xlsx", preview.Version, []SpreadsheetChange{
+		{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: "x"},
+	}); !errors.Is(err, ErrSpreadsheetChange) {
 		t.Fatalf("protected save: %v", err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -268,7 +281,9 @@ func TestSpreadsheetConcurrentSavesAndDeletionDoNotOverwrite(t *testing.T) {
 	results := make(chan error, 2)
 	for _, text := range []string{"first", "second"} {
 		workers.Go(func() {
-			_, err := s.SaveSpreadsheet(context.Background(), "book.xlsx", TextVersion(before), []SpreadsheetChange{{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: text}})
+			_, err := s.SaveSpreadsheet(context.Background(), "book.xlsx", TextVersion(before), []SpreadsheetChange{
+				{Sheet: "Sheet1", Cell: "A1", Type: "text", Value: text},
+			})
 			results <- err
 		})
 	}

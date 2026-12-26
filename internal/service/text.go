@@ -27,7 +27,10 @@ var (
 
 func IsTextFile(name string) bool {
 	switch strings.ToLower(filepath.Ext(name)) {
-	case ".txt", ".md", ".log", ".csv", ".json", ".yaml", ".yml", ".toml", ".ini", ".xml", ".html", ".htm", ".svg", ".go", ".js", ".jsx", ".ts", ".tsx", ".css", ".py", ".sh", ".sql", ".rs", ".java", ".c", ".h", ".cpp":
+	case ".txt", ".md", ".log", ".csv", ".json", ".yaml", ".yml", ".toml",
+		".ini", ".xml", ".html", ".htm", ".svg",
+		".go", ".js", ".jsx", ".ts", ".tsx", ".css", ".py", ".sh", ".sql",
+		".rs", ".java", ".c", ".h", ".cpp":
 		return true
 	}
 	return false
@@ -168,7 +171,10 @@ func (s *FileService) saveText(ctx context.Context, filename, version, text, ope
 	return newVersion, nil
 }
 
-func (s *FileService) SaveTextOperation(ctx context.Context, filename, version, text, id string) (*SaveOperationStatus, error) {
+func (s *FileService) SaveTextOperation(
+	ctx context.Context,
+	filename, version, text, id string,
+) (*SaveOperationStatus, error) {
 	status, cleanup, err := s.beginSaveOperation("text", filename, version, text, id)
 	if err != nil {
 		return nil, err

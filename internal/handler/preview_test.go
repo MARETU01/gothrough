@@ -73,7 +73,9 @@ func TestPreviewInlineRangeAndDownload(t *testing.T) {
 			t.Fatalf("range: %d %s", res.Code, res.Body.String())
 		}
 		if preview {
-			if res.Header().Get("Content-Type") != "text/plain; charset=utf-8" || !strings.HasPrefix(res.Header().Get("Content-Disposition"), "inline") || res.Header().Get("X-Content-Type-Options") != "nosniff" {
+			if res.Header().Get("Content-Type") != "text/plain; charset=utf-8" ||
+				!strings.HasPrefix(res.Header().Get("Content-Disposition"), "inline") ||
+				res.Header().Get("X-Content-Type-Options") != "nosniff" {
 				t.Fatal(res.Header())
 			}
 		} else if !strings.HasPrefix(res.Header().Get("Content-Disposition"), "attachment") {

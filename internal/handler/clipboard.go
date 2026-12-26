@@ -52,7 +52,11 @@ func (h *ClipboardHandler) Create(c *gin.Context) {
 		respondError(c, err, http.StatusInternalServerError, "CLIPBOARD_SAVE_FAILED", "剪贴板存储失败，请稍后重试")
 		return
 	}
-	logging.FromContext(c.Request.Context()).Info("剪贴板文本已发布", "event", "clipboard.created", "entry_id", entry.ID, "size_bytes", len(entry.Text))
+	logging.FromContext(c.Request.Context()).Info("剪贴板文本已发布",
+		"event", "clipboard.created",
+		"entry_id", entry.ID,
+		"size_bytes", len(entry.Text),
+	)
 	c.JSON(http.StatusCreated, entry)
 }
 
@@ -67,7 +71,10 @@ func (h *ClipboardHandler) Delete(c *gin.Context) {
 		respondError(c, err, http.StatusInternalServerError, "CLIPBOARD_SAVE_FAILED", "剪贴板存储失败，请稍后重试")
 		return
 	}
-	logging.FromContext(c.Request.Context()).Info("剪贴板记录已删除", "event", "clipboard.deleted", "entry_id", c.Param("id"))
+	logging.FromContext(c.Request.Context()).Info("剪贴板记录已删除",
+		"event", "clipboard.deleted",
+		"entry_id", c.Param("id"),
+	)
 	c.JSON(http.StatusOK, gin.H{"status": "deleted"})
 }
 

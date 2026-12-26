@@ -63,7 +63,10 @@ func TestClipboardImageHTTP(t *testing.T) {
 		t.Fatal("image not reflected in list")
 	}
 	res = get(entry.Image.URL)
-	if res.Code != 200 || res.Header().Get("Content-Type") != "image/png" || res.Header().Get("Cache-Control") != "no-store" || res.Header().Get("X-Content-Type-Options") != "nosniff" {
+	if res.Code != 200 ||
+		res.Header().Get("Content-Type") != "image/png" ||
+		res.Header().Get("Cache-Control") != "no-store" ||
+		res.Header().Get("X-Content-Type-Options") != "nosniff" {
 		t.Fatalf("get image: %d %v", res.Code, res.Header())
 	}
 	if _, err := png.Decode(bytes.NewReader(res.Body.Bytes())); err != nil {

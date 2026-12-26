@@ -122,9 +122,24 @@ func PrepareStorage(dataDir string) (StoragePaths, error) {
 	if err := verifyStorageBase(base, root); err != nil {
 		return StoragePaths{}, err
 	}
-	paths := StoragePaths{BaseDir: base, UploadDir: upload, TempDir: temp, ClipboardDir: clipboard,
-		root: root, UploadRoot: uploadRoot, TempRoot: tempRoot, lock: lock}
-	slog.Info("数据目录已初始化", "event", "storage.ready", "data_dir", base, "upload_dir", upload, "temp_dir", temp, "clipboard_dir", clipboard)
+	paths := StoragePaths{
+		BaseDir:      base,
+		UploadDir:    upload,
+		TempDir:      temp,
+		ClipboardDir: clipboard,
+
+		root:       root,
+		UploadRoot: uploadRoot,
+		TempRoot:   tempRoot,
+		lock:       lock,
+	}
+	slog.Info("数据目录已初始化",
+		"event", "storage.ready",
+		"data_dir", base,
+		"upload_dir", upload,
+		"temp_dir", temp,
+		"clipboard_dir", clipboard,
+	)
 	ready = true
 	return paths, nil
 }
@@ -212,7 +227,10 @@ func cleanupTempUploads(dir *os.Root) error {
 		if err := removeTempDirectory(dir, entry.Name()); err != nil {
 			return utils.StorageError("清理残留上传失败", err)
 		}
-		slog.Info("残留上传会话已清理", "event", "upload.startup_cleanup", "session_id", entry.Name())
+		slog.Info("残留上传会话已清理",
+			"event", "upload.startup_cleanup",
+			"session_id", entry.Name(),
+		)
 	}
 	return nil
 }
